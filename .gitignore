@@ -1,0 +1,10 @@
+.pio/
+.vscode/
+*.bin
+*.elf
+*.log
+*.wav
+*.m4a
+*.mp3
+*.png
+/test-*

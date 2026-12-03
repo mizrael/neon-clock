@@ -1,0 +1,11 @@
+# Notes
+
+- [display](display.md): controller, platform pin, bus speed, touch pins and calibration
+- [wifi](wifi.md): credential storage, setup AP and captive portal
+- [ui](ui.md): in-house UI kit and screen structure
+- [audio](audio.md): I2S amp pins, driver, volume
+- [alarm](alarm.md): alarm logic, snooze, stored config
+- [radio](radio.md): audio library pin, audio task, stations, phone page, alarm fallback
+- [sounds](sounds.md): alarm sound kinds, custom upload, LittleFS partition, fallback
+- [web](web.md): phone control page, API, PIN pairing
+- [voice](voice.md): walkie-talkie voice messages from the phone

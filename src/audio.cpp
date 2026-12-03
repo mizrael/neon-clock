@@ -1,0 +1,221 @@
+#include "audio.hpp"
+
+#include <Arduino.h>
+#include <Audio.h>
+#include <LittleFS.h>
+#include <driver/i2s.h>
+
+#include "stations.hpp"
+
+static const i2s_port_t PORT = I2S_NUM_0;
+static const int TONE_RATE = 22050;
+static const int PIN_BCLK = 42, PIN_LRC = 41, PIN_DIN = 40;
+static const int16_t MAX_AMPLITUDE = 32767 * 3 / 10;
+static const uint8_t RADIO_STEPS_PER_LEVEL_MAX = 14;
+static const int CHUNK = 256;
+static const uint32_t DMA_DRAIN_MS = 16 * 512 * 1000 / 16000 + 100;
+
+enum class Mode : uint8_t { Idle, Stream, File, Synth };
+
+struct Cmd {
+  enum Type : uint8_t { Play, PlayFile, PlayOnce, Stop, Synth, Tone, Volume } type;
+  uint16_t a;
+  uint16_t b;
+  char url[STATION_URL_LEN];
+};
+
+static Audio* player;
+static QueueHandle_t queue;
+static volatile Mode mode = Mode::Idle;
+static volatile bool playing;
+static uint8_t volLevel = 5, volMax = 10;
+static Synth synthKind;
+static uint32_t synthSamples;
+static float synthPhase;
+static char filePath[STATION_URL_LEN];
+static uint32_t fileStartedAt;
+static bool fileLoop;
+static bool pendingLoop;
+
+void audio_info(const char* info) { Serial.printf("audio: %s\n", info); }
+
+static void writeTone(uint16_t freq, uint16_t ms) {
+  static int16_t buf[CHUNK * 2];
+  int16_t amplitude = (int32_t)MAX_AMPLITUDE * volLevel / volMax;
+  uint32_t total = (uint32_t)TONE_RATE * ms / 1000;
+  float step = 2 * PI * freq / TONE_RATE;
+  for (uint32_t i = 0; i < total;) {
+    int n = min<uint32_t>(CHUNK, total - i);
+    for (int k = 0; k < n; k++, i++) {
+      int16_t v = freq ? (int16_t)(amplitude * sinf(step * i)) : 0;
+      buf[2 * k] = v;
+      buf[2 * k + 1] = v;
+    }
+    size_t written;
+    i2s_write(PORT, buf, n * 4, &written, portMAX_DELAY);
+  }
+}
+
+static float synthSample() {
+  uint32_t n = synthSamples++;
+  uint32_t ms = n / (TONE_RATE / 1000);
+  float freq = 1000, gain = 0;
+  switch (synthKind) {
+    case Synth::Beep: {
+      uint32_t phase = (ms / 150) % 6;
+      gain = phase == 0 || phase == 2 ? 1 : 0;
+      break;
+    }
+    case Synth::Chime: {
+      float t = (ms % 2000) / 1000.0f;
+      freq = 880;
+      gain = expf(-3 * t);
+      break;
+    }
+    case Synth::Rising:
+      freq = 880;
+      gain = (ms % 800) < 400 ? min(1.0f, 0.1f + ms / 30000.0f * 0.9f) : 0;
+      break;
+  }
+  synthPhase += freq / TONE_RATE;
+  if (synthPhase >= 1) synthPhase -= 1;
+  float s = sinf(2 * PI * synthPhase);
+  if (synthKind == Synth::Chime) s = 0.7f * s + 0.3f * sinf(4 * PI * synthPhase);
+  return gain * s;
+}
+
+static void writeSynth(uint16_t ms) {
+  static int16_t buf[CHUNK * 2];
+  int16_t amplitude = (int32_t)MAX_AMPLITUDE * volLevel / volMax;
+  uint32_t total = (uint32_t)TONE_RATE * ms / 1000;
+  for (uint32_t i = 0; i < total;) {
+    int n = min<uint32_t>(CHUNK, total - i);
+    for (int k = 0; k < n; k++, i++) buf[2 * k] = buf[2 * k + 1] = (int16_t)(amplitude * synthSample());
+    size_t written;
+    i2s_write(PORT, buf, n * 4, &written, portMAX_DELAY);
+  }
+}
+
+static void startFile() {
+  fileStartedAt = millis();
+  player->connecttoFS(LittleFS, filePath);
+}
+
+static void toneMode() {
+  player->stopSong();
+  i2s_set_sample_rates(PORT, TONE_RATE);
+  playing = false;
+}
+
+static char pendingUrl[STATION_URL_LEN];
+static bool pendingIsFile;
+
+static void handle(const Cmd& c) {
+  switch (c.type) {
+    case Cmd::Play:
+    case Cmd::PlayFile:
+    case Cmd::PlayOnce:
+      strlcpy(pendingUrl, c.url, sizeof pendingUrl);
+      pendingIsFile = c.type != Cmd::Play;
+      pendingLoop = c.type == Cmd::PlayFile;
+      break;
+    case Cmd::Stop:
+      pendingUrl[0] = 0;
+      toneMode();
+      mode = Mode::Idle;
+      break;
+    case Cmd::Synth:
+      pendingUrl[0] = 0;
+      toneMode();
+      synthKind = (Synth)c.a;
+      synthSamples = 0;
+      synthPhase = 0;
+      mode = Mode::Synth;
+      break;
+    case Cmd::Tone:
+      if (mode == Mode::Idle) {
+        i2s_set_sample_rates(PORT, TONE_RATE);
+        i2s_zero_dma_buffer(PORT);
+        writeTone(c.a, c.b);
+      }
+      break;
+    case Cmd::Volume:
+      volLevel = c.a;
+      volMax = c.b;
+      player->setVolume(volLevel);
+      break;
+  }
+}
+
+static void task(void*) {
+  for (;;) {
+    Cmd c;
+    while (xQueueReceive(queue, &c, 0) == pdTRUE) handle(c);
+    if (pendingUrl[0]) {
+      player->stopSong();
+      playing = false;
+      if (pendingIsFile) {
+        mode = Mode::File;
+        fileLoop = pendingLoop;
+        strlcpy(filePath, pendingUrl, sizeof filePath);
+        startFile();
+      } else {
+        mode = Mode::Stream;
+        player->connecttohost(pendingUrl);
+      }
+      pendingUrl[0] = 0;
+    }
+    switch (mode) {
+      case Mode::Stream:
+      case Mode::File:
+        player->loop();
+        playing = player->isRunning() && player->inBufferFilled() > 0;
+        if (mode == Mode::File && !player->isRunning() && millis() - fileStartedAt > 1000) {
+          if (fileLoop) {
+            startFile();
+          } else {
+            player->stopSong();
+            playing = false;
+            vTaskDelay(pdMS_TO_TICKS(DMA_DRAIN_MS));
+            mode = Mode::Idle;
+          }
+        }
+        vTaskDelay(1);
+        break;
+      case Mode::Synth:
+        writeSynth(50);
+        break;
+      case Mode::Idle:
+        vTaskDelay(pdMS_TO_TICKS(10));
+        break;
+    }
+  }
+}
+
+static void send(Cmd::Type type, uint16_t a = 0, uint16_t b = 0, const char* url = nullptr) {
+  if (!queue) return;
+  Cmd c{type, a, b, {}};
+  if (url) strlcpy(c.url, url, sizeof c.url);
+  xQueueSend(queue, &c, pdMS_TO_TICKS(100));
+}
+
+bool audioBegin() {
+  player = new Audio();
+  bool ok = player->setPinout(PIN_BCLK, PIN_LRC, PIN_DIN);
+  player->setVolumeSteps(RADIO_STEPS_PER_LEVEL_MAX);
+  player->setConnectionTimeout(4000, 8000);
+  i2s_set_sample_rates(PORT, TONE_RATE);
+  queue = xQueueCreate(8, sizeof(Cmd));
+  ok = ok && queue && xTaskCreatePinnedToCore(task, "audio", 12288, nullptr, 2, nullptr, 0) == pdPASS;
+  Serial.printf("Audio %s (BCLK %d, LRC %d, DIN %d)\n", ok ? "started" : "failed", PIN_BCLK, PIN_LRC, PIN_DIN);
+  return ok;
+}
+
+void audioSetVolume(uint8_t level, uint8_t max) { send(Cmd::Volume, level, max); }
+void audioTone(uint16_t freq, uint16_t ms) { send(Cmd::Tone, freq, ms); }
+void audioSynth(Synth kind) { send(Cmd::Synth, (uint16_t)kind); }
+void audioPlay(const char* url) { send(Cmd::Play, 0, 0, url); }
+void audioPlayFile(const char* path, bool loop) { send(loop ? Cmd::PlayFile : Cmd::PlayOnce, 0, 0, path); }
+bool audioIdle() { return mode == Mode::Idle; }
+void audioStop() { send(Cmd::Stop); }
+bool audioPlaying() { return playing; }

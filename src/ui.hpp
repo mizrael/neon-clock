@@ -1,0 +1,272 @@
+#pragma once
+
+#include "display.hpp"
+#include "store.hpp"
+
+namespace ui {
+
+constexpr uint16_t rgb(uint8_t r, uint8_t g, uint8_t b) { return ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3); }
+
+struct Theme {
+  uint16_t bands[6];
+  uint8_t bandCount;
+  uint16_t sunTop, sunBottom, grid;
+  uint16_t text, accent, glow, button;
+  bool decor, chrome, square, amber;
+  uint16_t ringBg, ringDigits, ringGlow, snoozeFill, snoozeIcon, stopFill, stopIcon;
+};
+
+static const Theme THEMES[3] = {
+    {{rgb(13, 2, 33), rgb(26, 11, 61), rgb(43, 15, 85), rgb(74, 20, 95)}, 4, rgb(255, 210, 63), rgb(255, 42, 109),
+     rgb(255, 47, 214), rgb(255, 255, 255), rgb(5, 217, 232), rgb(5, 217, 232), rgb(30, 12, 60), true, false, false, false,
+     rgb(13, 2, 33), rgb(255, 255, 255), rgb(255, 42, 109), rgb(5, 217, 232), rgb(13, 2, 33), rgb(255, 42, 109), rgb(255, 255, 255)},
+    {{rgb(30, 11, 58), rgb(74, 22, 96), rgb(122, 31, 110), rgb(190, 60, 112), rgb(255, 93, 115), rgb(255, 162, 76)}, 6,
+     rgb(255, 243, 161), rgb(255, 107, 61), rgb(255, 179, 224), rgb(255, 243, 248), rgb(255, 210, 63), rgb(42, 15, 69),
+     rgb(59, 20, 88), true, true, false, false, rgb(42, 15, 69), rgb(255, 210, 63), rgb(255, 107, 61), rgb(255, 210, 63),
+     rgb(42, 15, 69), rgb(255, 42, 109), rgb(255, 255, 255)},
+    {{0}, 1, 0, 0, 0, rgb(255, 176, 0), rgb(255, 176, 0), rgb(255, 176, 0), 0, false, false, true, true, 0, rgb(255, 176, 0),
+     rgb(255, 176, 0), rgb(255, 176, 0), 0, rgb(255, 176, 0), 0},
+};
+
+inline uint8_t& themeIndex() {
+  static uint8_t index = 0;
+  return index;
+}
+
+inline const Theme& theme() { return THEMES[themeIndex() < 3 ? themeIndex() : 0]; }
+
+inline uint8_t& brightness() {
+  static uint8_t level = BRIGHTNESS_MAX;
+  return level;
+}
+
+inline uint16_t lerp(uint16_t a, uint16_t b, int num, int den) {
+  int ar = a >> 11, ag = (a >> 5) & 0x3F, ab = a & 0x1F, br = b >> 11, bg = (b >> 5) & 0x3F, bb = b & 0x1F;
+  return ((ar + (br - ar) * num / den) << 11) | ((ag + (bg - ag) * num / den) << 5) | (ab + (bb - ab) * num / den);
+}
+
+inline uint16_t scale(uint16_t c) {
+  uint8_t l = brightness();
+  return l >= BRIGHTNESS_MAX ? c : lerp(0, c, l, BRIGHTNESS_MAX);
+}
+
+inline uint16_t tint(uint16_t c) {
+  if (!theme().amber || c == 0) return c;
+  int lum = ((c >> 11) * 2 * 3 + ((c >> 5) & 0x3F) * 6 + (c & 0x1F) * 2) * 255 / (63 * 10);
+  return lerp(0, rgb(255, 176, 0), lum < 140 ? 140 : lum, 255);
+}
+
+inline uint16_t dim(uint16_t c) { return scale(tint(c)); }
+
+inline uint16_t buttonBg() { return theme().amber ? 0 : scale(theme().button); }
+
+inline uint16_t bandColor(int y) {
+  const Theme& t = theme();
+  if (t.bandCount < 2) return scale(t.bands[0]);
+  int pos = y * (t.bandCount - 1), i = pos / 240;
+  if (i >= t.bandCount - 1) return scale(t.bands[t.bandCount - 1]);
+  return scale(lerp(t.bands[i], t.bands[i + 1], pos % 240, 240));
+}
+
+inline void background(lgfx::LovyanGFX& g, int x, int y, int w, int h, int screenY) {
+  for (int row = y; row < y + h;) {
+    int band = ((screenY + row - y) / 8 + 1) * 8 - (screenY + row - y);
+    int n = band < y + h - row ? band : y + h - row;
+    g.fillRect(x, row, w, n, bandColor(screenY + row - y));
+    row += n;
+  }
+}
+
+inline void clear(lgfx::LovyanGFX& lcd) { background(lcd, 0, 0, lcd.width(), lcd.height(), 0); }
+
+inline void clearRect(lgfx::LovyanGFX& lcd, int x, int y, int w, int h) { background(lcd, x, y, w, h, y); }
+
+inline void sun(lgfx::LovyanGFX& g, int cx, int baseY, int r) {
+  const Theme& t = theme();
+  if (!t.decor) return;
+  for (int dy = r; dy >= 0; dy--) {
+    int f = r - dy;
+    if (f * 100 / r > 55 && ((f * 100 / r - 55) * 40 / 100) % 3 == 0) continue;
+    int dx = 0;
+    while ((dx + 1) * (dx + 1) + dy * dy <= r * r) dx++;
+    g.drawFastHLine(cx - dx, baseY - dy, 2 * dx + 1, scale(lerp(t.sunTop, t.sunBottom, f, r)));
+  }
+}
+
+inline void grid(lgfx::LovyanGFX& lcd, int y0, int y1) {
+  const Theme& t = theme();
+  if (!t.decor) return clearRect(lcd, 0, y0, lcd.width(), y1 - y0);
+  lcd.fillRect(0, y0, lcd.width(), y1 - y0, scale(lerp(0, t.bands[0], 7, 10)));
+  uint16_t c = scale(t.grid);
+  for (int y = y0, s = 3; y < y1; y += s, s += 2) lcd.drawFastHLine(0, y, lcd.width(), c);
+  for (int k = -12; k <= 12; k++) lcd.drawLine(160 + k * 14, y0, 160 + k * 60, y1, c);
+}
+
+inline void stripe(lgfx::LovyanGFX& lcd, int y) {
+  static const uint16_t c[6] = {rgb(232, 50, 62), rgb(245, 130, 32), rgb(253, 209, 3), rgb(74, 183, 72), rgb(42, 155, 216), rgb(143, 76, 159)};
+  for (int i = 0; i < 6; i++) lcd.drawFastHLine(0, y + i, lcd.width(), scale(c[i]));
+}
+
+using Icon = void (*)(lgfx::LovyanGFX&, int cx, int cy, uint16_t color);
+
+inline void wifiIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
+  for (int r : {8, 16, 24}) lcd.fillArc(cx, cy + 10, r, r + 3, 225, 315, c);
+  lcd.fillCircle(cx, cy + 10, 3, c);
+}
+
+inline void closeIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
+  for (int d = -1; d <= 1; d++) {
+    lcd.drawLine(cx - 10 + d, cy - 10, cx + 10 + d, cy + 10, c);
+    lcd.drawLine(cx - 10 + d, cy + 10, cx + 10 + d, cy - 10, c);
+  }
+}
+
+inline void backIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
+  lcd.fillRect(cx - 4, cy - 2, 16, 5, c);
+  lcd.fillTriangle(cx - 13, cy, cx - 2, cy - 11, cx - 2, cy + 11, c);
+}
+
+inline void checkIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
+  for (int d = -1; d <= 1; d++) {
+    lcd.drawLine(cx - 12, cy + d, cx - 4, cy + 8 + d, c);
+    lcd.drawLine(cx - 4, cy + 8 + d, cx + 12, cy - 8 + d, c);
+  }
+}
+
+inline void retryIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
+  lcd.fillArc(cx, cy, 10, 13, 40, 330, c);
+  lcd.fillTriangle(cx + 6, cy - 14, cx + 16, cy - 4, cx + 4, cy - 2, c);
+}
+
+inline void plusIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
+  lcd.fillRect(cx - 10, cy - 2, 20, 4, c);
+  lcd.fillRect(cx - 2, cy - 10, 4, 20, c);
+}
+
+inline void minusIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) { lcd.fillRect(cx - 10, cy - 2, 20, 4, c); }
+
+inline void gearIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
+  for (int a = 0; a < 360; a += 45) lcd.fillArc(cx, cy, 9, 14, a - 12, a + 12, c);
+  lcd.fillCircle(cx, cy, 10, c);
+  lcd.fillCircle(cx, cy, 4, buttonBg());
+}
+
+inline void bellIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
+  lcd.fillCircle(cx, cy - 3, 9, c);
+  lcd.fillRect(cx - 9, cy - 3, 18, 10, c);
+  lcd.fillRect(cx - 13, cy + 6, 26, 3, c);
+  lcd.fillCircle(cx, cy + 12, 3, c);
+}
+
+inline void speakerIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
+  lcd.fillRect(cx - 12, cy - 5, 7, 10, c);
+  lcd.fillTriangle(cx - 6, cy, cx + 2, cy - 11, cx + 2, cy + 11, c);
+  lcd.fillArc(cx + 2, cy, 7, 9, 315, 45, c);
+  lcd.fillArc(cx + 2, cy, 12, 14, 315, 45, c);
+}
+
+inline void sunIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
+  lcd.fillCircle(cx, cy, 6, c);
+  for (int a = 0; a < 360; a += 45) lcd.fillArc(cx, cy, 9, 13, a - 6, a + 6, c);
+}
+
+inline void snoozeIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
+  lcd.setFont(&fonts::FreeSansBold18pt7b);
+  lcd.setTextDatum(middle_center);
+  lcd.setTextColor(c);
+  lcd.drawString("Zz", cx, cy);
+}
+
+inline void radioIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
+  lcd.drawRoundRect(cx - 14, cy - 6, 28, 18, 3, c);
+  lcd.drawRoundRect(cx - 13, cy - 5, 26, 16, 3, c);
+  lcd.fillCircle(cx + 6, cy + 3, 4, c);
+  lcd.fillRect(cx - 10, cy - 1, 9, 2, c);
+  lcd.fillRect(cx - 10, cy + 4, 9, 2, c);
+  lcd.drawLine(cx - 8, cy - 7, cx + 8, cy - 14, c);
+}
+
+inline void playIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) { lcd.fillTriangle(cx - 8, cy - 12, cx - 8, cy + 12, cx + 12, cy, c); }
+
+inline void stopIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) { lcd.fillRect(cx - 10, cy - 10, 20, 20, c); }
+
+inline void prevIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
+  lcd.fillRect(cx - 12, cy - 10, 4, 20, c);
+  lcd.fillTriangle(cx + 10, cy - 10, cx + 10, cy + 10, cx - 6, cy, c);
+}
+
+inline void nextIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
+  lcd.fillRect(cx + 8, cy - 10, 4, 20, c);
+  lcd.fillTriangle(cx - 10, cy - 10, cx - 10, cy + 10, cx + 6, cy, c);
+}
+
+inline void noteIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
+  lcd.fillEllipse(cx - 6, cy + 8, 6, 4, c);
+  lcd.fillRect(cx - 1, cy - 12, 3, 20, c);
+  lcd.fillTriangle(cx + 2, cy - 12, cx + 10, cy - 6, cx + 2, cy - 4, c);
+}
+
+inline void voiceFailIcon(lgfx::LovyanGFX& lcd, int cx, int cy) {
+  speakerIcon(lcd, cx, cy, dim(TFT_RED));
+  for (int d = -1; d <= 1; d++) {
+    lcd.drawLine(cx + 8 + d, cy - 8, cx + 18 + d, cy + 8, dim(TFT_RED));
+    lcd.drawLine(cx + 8 + d, cy + 8, cx + 18 + d, cy - 8, dim(TFT_RED));
+  }
+}
+
+inline void trashIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
+  lcd.fillRect(cx - 10, cy - 10, 20, 3, c);
+  lcd.fillRect(cx - 4, cy - 13, 8, 3, c);
+  lcd.fillRect(cx - 8, cy - 5, 16, 18, c);
+  for (int dx : {-4, 0, 4}) lcd.fillRect(cx + dx - 1, cy - 2, 2, 12, buttonBg());
+}
+
+struct Button {
+  int16_t x, y, w, h;
+  Icon icon;
+  uint16_t color;
+
+  void draw(lgfx::LovyanGFX& lcd) const {
+    int r = theme().square ? 0 : 8;
+    lcd.fillRoundRect(x, y, w, h, r, buttonBg());
+    lcd.drawRoundRect(x, y, w, h, r, dim(color));
+    if (theme().square) lcd.drawRect(x + 1, y + 1, w - 2, h - 2, dim(color));
+    icon(lcd, x + w / 2, y + h / 2, dim(color));
+  }
+
+  bool hit(int px, int py) const { return px >= x && px < x + w && py >= y && py < y + h; }
+};
+
+inline void label(lgfx::LovyanGFX& lcd, const char* text, int x, int y, textdatum_t datum = middle_center) {
+  lcd.setFont(&fonts::FreeSans12pt7b);
+  lcd.setTextDatum(datum);
+  lcd.setTextColor(dim(theme().text));
+  lcd.drawString(text, x, y);
+}
+
+inline void smallLabel(lgfx::LovyanGFX& lcd, const char* text, int x, int y, textdatum_t datum, uint16_t color) {
+  lcd.setFont(&fonts::Font2);
+  lcd.setTextDatum(datum);
+  lcd.setTextColor(dim(color));
+  lcd.drawString(text, x, y);
+}
+
+inline void bigLabel(lgfx::LovyanGFX& lcd, const char* text, int x, int y, uint16_t color) {
+  lcd.setFont(&fonts::Font7);
+  lcd.setTextDatum(middle_center);
+  lcd.setTextColor(dim(color));
+  lcd.drawString(text, x, y);
+}
+
+inline void bar(lgfx::LovyanGFX& lcd, int x, int y, int w, int h, int value, int max, uint16_t c) {
+  int seg = w / max;
+  for (int i = 0; i < max; i++)
+    lcd.fillRect(x + i * seg, y, seg - 3, h, i < value ? dim(c) : buttonBg());
+}
+
+inline void connecting(lgfx::LovyanGFX& lcd) {
+  clear(lcd);
+  wifiIcon(lcd, lcd.width() / 2, lcd.height() / 2 - 20, dim(TFT_YELLOW));
+}
+
+}

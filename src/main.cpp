@@ -1,0 +1,867 @@
+#include <Arduino.h>
+#include <WiFi.h>
+#include <time.h>
+
+#include <utility>
+
+#include "alarm.hpp"
+#include "app.hpp"
+#include "audio.hpp"
+#include "auth.hpp"
+#include "config.h"
+#include "display.hpp"
+#include "sounds.hpp"
+#include "stations.hpp"
+#include "store.hpp"
+#include "touch.hpp"
+#include "ui.hpp"
+#include "web.hpp"
+#include "wifi_setup.hpp"
+
+static LGFX lcd;
+static LGFX_Sprite face(&lcd);
+
+enum class Screen { Clock, Settings, AlarmList, AlarmEdit, Ringing, Radio, Error };
+static Screen screen;
+static Config cfg;
+static AlarmList alarms;
+static AlarmEntry editAlarm;
+static int editIndex;
+static int ringingIndex = -1;
+static bool deleteArmed;
+static Screen pressScreen;
+static int lastNextMinute = -1;
+static Alarm alarmClock;
+static StationList stations;
+static bool radioOn;
+static bool ringStreamed;
+static uint32_t previewUntil;
+static uint32_t pinFlashUntil;
+static uint32_t voiceStart;
+static bool voiceHeard;
+static uint32_t voiceFailUntil;
+static String voiceStatus = "None yet";
+static bool voiceResumeRadio;
+static const uint32_t VOICE_MAX_MS = 35000;
+static const int8_t SOUND_BEEP = -1, SOUND_CHIME = -2, SOUND_RISING = -3, SOUND_CUSTOM = -4;
+static const uint32_t PREVIEW_MS = 8000;
+static uint32_t lastHeard;
+static int lastRadioMinute = -1;
+static const uint32_t STREAM_GRACE_MS = 10000;
+static time_t ringStart;
+static time_t lastDrawn;
+static const time_t TIME_VALID = 1700000000;
+static const time_t RING_SECONDS = 10 * 60;
+
+static const ui::Button retryBtn{20, 170, 120, 56, ui::retryIcon, TFT_YELLOW};
+static const ui::Button setupBtn{180, 170, 120, 56, ui::wifiIcon, TFT_CYAN};
+
+static const ui::Button gearBtn{264, 0, 56, 56, ui::gearIcon, TFT_LIGHTGREY};
+
+static const ui::Button wifiBtn{262, 10, 52, 48, ui::wifiIcon, TFT_CYAN};
+static const ui::Button pinBtn{10, 190, 80, 46, ui::retryIcon, TFT_YELLOW};
+static const ui::Button volDownBtn{200, 70, 52, 48, ui::minusIcon, TFT_WHITE};
+static const ui::Button volUpBtn{262, 70, 52, 48, ui::plusIcon, TFT_WHITE};
+static const ui::Button briDownBtn{200, 130, 52, 48, ui::minusIcon, TFT_WHITE};
+static const ui::Button briUpBtn{262, 130, 52, 48, ui::plusIcon, TFT_WHITE};
+static const ui::Button closeBtn{100, 190, 120, 46, ui::backIcon, TFT_WHITE};
+
+static const ui::Button hourUpBtn{64, 0, 80, 34, ui::plusIcon, TFT_WHITE};
+static const ui::Button minUpBtn{176, 0, 80, 34, ui::plusIcon, TFT_WHITE};
+static const ui::Button hourDownBtn{64, 86, 80, 34, ui::minusIcon, TFT_WHITE};
+static const ui::Button minDownBtn{176, 86, 80, 34, ui::minusIcon, TFT_WHITE};
+static const ui::Button doneBtn{214, 188, 96, 50, ui::checkIcon, TFT_GREEN};
+static const int DAYS_Y = 126, DAYS_H = 30, DAY_W = 45;
+static const int ROW_H = 32;
+static const ui::Button listBackBtn{10, 196, 120, 42, ui::backIcon, TFT_WHITE};
+static const ui::Button addAlarmBtn{190, 196, 120, 42, ui::plusIcon, TFT_GREEN};
+
+static const ui::Button snoozeBtn{10, 140, 145, 90, ui::snoozeIcon, TFT_CYAN};
+static const ui::Button stopBtn{165, 140, 145, 90, ui::closeIcon, TFT_RED};
+
+static const ui::Button prevBtn{10, 110, 90, 64, ui::prevIcon, TFT_WHITE};
+static const ui::Button nextBtn{220, 110, 90, 64, ui::nextIcon, TFT_WHITE};
+static const ui::Button radioCloseBtn{100, 186, 120, 50, ui::backIcon, TFT_WHITE};
+
+static uint16_t alarmColor(bool on) { return on ? TFT_YELLOW : TFT_DARKGREY; }
+
+static bool anyAlarmOn() {
+  for (int i = 0; i < alarms.count; i++)
+    if (alarms.items[i].on) return true;
+  return false;
+}
+
+static ui::Button bellBtn() { return {0, 0, 56, 56, ui::bellIcon, alarmColor(anyAlarmOn())}; }
+static ui::Button rowToggleBtn(int i) { return {250, (int16_t)(i * ROW_H + 1), 66, ROW_H - 2, ui::bellIcon, alarmColor(alarms.items[i].on)}; }
+static ui::Button trashBtn() { return {112, 188, 96, 50, ui::trashIcon, (uint16_t)(deleteArmed ? TFT_RED : TFT_LIGHTGREY)}; }
+static ui::Button soundBtn() {
+  ui::Icon icon = editAlarm.sound >= 0 ? ui::radioIcon : editAlarm.sound == SOUND_CUSTOM ? ui::noteIcon : ui::bellIcon;
+  return {10, 188, 96, 50, icon, TFT_CYAN};
+}
+static ui::Button radioBtn() { return {132, 0, 56, 56, ui::radioIcon, (uint16_t)(radioOn ? TFT_GREEN : TFT_LIGHTGREY)}; }
+static ui::Button playBtn() { return {115, 110, 90, 64, radioOn ? ui::stopIcon : ui::playIcon, TFT_GREEN}; }
+
+static bool pinIsDefault() { return authEnabled() && authPin() == "0000"; }
+
+static const Station* station(int index) { return index >= 0 && index < stations.count ? &stations.items[index] : nullptr; }
+
+static const char* soundName(int8_t sound) {
+  if (const Station* s = station(sound)) return s->name;
+  switch (sound) {
+    case SOUND_CHIME: return "Chime";
+    case SOUND_RISING: return "Rising";
+    case SOUND_CUSTOM: return "Custom";
+    default: return "Beep";
+  }
+}
+
+static int8_t nextSound(int8_t sound) {
+  if (sound == SOUND_BEEP || sound == SOUND_CHIME) return sound - 1;
+  if (sound == SOUND_RISING && !customSoundPath().isEmpty()) return SOUND_CUSTOM;
+  int8_t next = sound < 0 ? 0 : sound + 1;
+  return next < stations.count ? next : SOUND_BEEP;
+}
+
+static bool startSound(int8_t sound) {
+  voiceStart = 0;
+  voiceResumeRadio = false;
+  const Station* s = station(sound);
+  if (s && WiFi.status() == WL_CONNECTED) {
+    audioPlay(s->url);
+    return true;
+  }
+  String path = sound == SOUND_CUSTOM ? customSoundPath() : String();
+  if (!path.isEmpty()) {
+    audioPlayFile(path.c_str());
+    return true;
+  }
+  audioSynth(sound == SOUND_CHIME ? Synth::Chime : sound == SOUND_RISING ? Synth::Rising : Synth::Beep);
+  return false;
+}
+
+static void stopPreview() {
+  if (!previewUntil) return;
+  previewUntil = 0;
+  audioStop();
+}
+
+static void printId(uint8_t cmd) {
+  uint32_t v = lcd.getPanel()->readCommand(cmd, 0, 4);
+  Serial.printf("LCD id 0x%02X: %02X %02X %02X %02X\n", cmd, (unsigned)(v & 0xFF), (unsigned)((v >> 8) & 0xFF),
+                (unsigned)((v >> 16) & 0xFF), (unsigned)(v >> 24));
+}
+
+static void printControllerId() {
+  printId(0x04);
+  printId(0xD3);
+  printId(0x0A);
+  printId(0x09);
+}
+
+static const int FACE_Y = 56;
+
+static void glowText(lgfx::LovyanGFX& g, const char* text, int x, int y, uint16_t color, int radius) {
+  bool outline = radius < 0;
+  int r = outline ? -radius : radius;
+  for (int ring = r; ring >= 1; ring -= 2) {
+    g.setTextColor(ui::scale(outline ? color : ui::lerp(0, color, ring == r ? 3 : 6, 10)));
+    for (int dx = -1; dx <= 1; dx++)
+      for (int dy = -1; dy <= 1; dy++)
+        if (dx || dy) g.drawString(text, x + dx * ring, y + dy * ring);
+  }
+}
+
+static void chromeDigits(LGFX_Sprite& g, int x0, int y0, int w, int h, uint16_t marker) {
+  for (int y = 0; y < h; y++) {
+    int f = y * 100 / h;
+    uint16_t c = f < 45 ? ui::rgb(255, 255, 255) : f < 50 ? ui::rgb(127, 214, 255) : f < 54 ? ui::rgb(29, 58, 107)
+                                                     : ui::lerp(ui::rgb(180, 210, 255), ui::rgb(233, 243, 255), f - 54, 46);
+    c = ui::scale(c);
+    for (int x = x0; x < x0 + w; x++)
+      if (g.readPixel(x, y0 + y) == marker) g.drawPixel(x, y0 + y, c);
+  }
+}
+
+static void formatAlarm(char* buf, size_t n, const AlarmEntry& a) { snprintf(buf, n, "%02u:%02u", a.hour, a.minute); }
+
+static void clockFloor(int x, int w) {
+  lcd.setClipRect(x, 200, w, 40);
+  ui::grid(lcd, 200, 240);
+  lcd.clearClipRect();
+}
+
+static void drawNextAlarm(time_t now) {
+  clockFloor(60, 260);
+  time_t at;
+  if (now < TIME_VALID || !nextAlarm(alarms, now, at)) return;
+  struct tm a, n;
+  localtime_r(&at, &a);
+  localtime_r(&now, &n);
+  char buf[16];
+  strftime(buf, sizeof buf, a.tm_yday == n.tm_yday && a.tm_year == n.tm_year ? "%H:%M" : "%a %H:%M", &a);
+  if (ui::theme().decor) lcd.fillRoundRect(96, 205, 128, 28, 6, ui::scale(ui::lerp(0, ui::theme().bands[0], 9, 10)));
+  ui::bellIcon(lcd, 114, 218, ui::dim(TFT_YELLOW));
+  ui::label(lcd, buf, 134, 218, middle_left);
+}
+
+static void showClock() {
+  screen = Screen::Clock;
+  lastDrawn = 0;
+  ui::clear(lcd);
+  clockFloor(0, lcd.width());
+  bellBtn().draw(lcd);
+  radioBtn().draw(lcd);
+  gearBtn.draw(lcd);
+  lastNextMinute = -1;
+}
+
+static void showError() {
+  screen = Screen::Error;
+  ui::clear(lcd);
+  ui::wifiIcon(lcd, lcd.width() / 2, 50, ui::dim(TFT_RED));
+  ui::closeIcon(lcd, lcd.width() / 2 + 28, 66, ui::dim(TFT_RED));
+  ui::label(lcd, "WiFi failed", lcd.width() / 2, 115);
+  retryBtn.draw(lcd);
+  setupBtn.draw(lcd);
+}
+
+static void shiftIndex(int8_t& index, int removed, int8_t fallback) {
+  if (index == removed) index = fallback;
+  else if (index > removed) index--;
+}
+
+static void drawStation();
+static void drawAlarmSound();
+
+static void playRadio();
+
+static void showRadio();
+
+static void stationRemoved(int i) {
+  bool wasCurrent = i == cfg.radioIndex;
+  int8_t radio = cfg.radioIndex;
+  shiftIndex(radio, i, 0);
+  cfg.radioIndex = radio;
+  for (int k = 0; k < alarms.count; k++) shiftIndex(alarms.items[k].sound, i, -1);
+  shiftIndex(editAlarm.sound, i, -1);
+  saveConfig(cfg);
+  saveAlarms(alarms);
+  if (wasCurrent && radioOn) playRadio();
+  if (screen == Screen::Radio) showRadio();
+  if (screen == Screen::AlarmEdit) drawAlarmSound();
+}
+
+static void connected() {
+  configTzTime(CLOCK_TZ, NTP_SERVER);
+  WiFi.setSleep(false);
+  webBegin();
+  showClock();
+}
+
+static void setupFlow(bool cancellable);
+
+static void connectStored() {
+  String ssid, pass;
+  if (!loadCreds(ssid, pass)) return setupFlow(false);
+  ui::connecting(lcd);
+  if (connectWifi(ssid, pass)) return connected();
+  showError();
+}
+
+static void setupFlow(bool cancellable) {
+  audioStop();
+  radioOn = false;
+  webStop();
+  switch (runSetup(lcd, cancellable)) {
+    case SetupResult::Connected: return connected();
+    case SetupResult::Failed: return showError();
+    case SetupResult::Cancelled: return connectStored();
+  }
+}
+
+static void showSettings() {
+  screen = Screen::Settings;
+  ui::clear(lcd);
+  String ssid, pass;
+  loadCreds(ssid, pass);
+  if (ssid.length() > 11) ssid = ssid.substring(0, 10) + "~";
+  ui::wifiIcon(lcd, 24, 30, ui::dim(WiFi.status() == WL_CONNECTED ? TFT_GREEN : TFT_RED));
+  ui::label(lcd, ssid.c_str(), 52, 24, middle_left);
+  if (WiFi.status() == WL_CONNECTED) {
+    String url = WiFi.localIP().toString() + "  PIN " + (authEnabled() ? authPin() : String("off"));
+    ui::smallLabel(lcd, url.c_str(), 52, 48, middle_left, pinFlashUntil ? TFT_YELLOW : TFT_CYAN);
+  }
+  wifiBtn.draw(lcd);
+  if (!pinIsDefault()) pinBtn.draw(lcd);
+  ui::speakerIcon(lcd, 24, 94, ui::dim(TFT_WHITE));
+  ui::bar(lcd, 52, 86, 140, 16, cfg.volume, VOLUME_MAX, TFT_CYAN);
+  volDownBtn.draw(lcd);
+  volUpBtn.draw(lcd);
+  ui::sunIcon(lcd, 24, 154, ui::dim(TFT_YELLOW));
+  ui::bar(lcd, 52, 146, 140, 16, cfg.brightness, BRIGHTNESS_MAX, TFT_YELLOW);
+  briDownBtn.draw(lcd);
+  briUpBtn.draw(lcd);
+  closeBtn.draw(lcd);
+}
+
+static const char DAY_LETTERS[] = "MTWTFSS";
+
+static void drawAlarmTime() {
+  char buf[8];
+  formatAlarm(buf, sizeof buf, editAlarm);
+  ui::clearRect(lcd, 0, 35, lcd.width(), 50);
+  ui::bigLabel(lcd, buf, 160, 60, TFT_YELLOW);
+}
+
+static void drawDays() {
+  for (int i = 0; i < 7; i++) {
+    bool set = editAlarm.days & (1 << i);
+    int x = 5 + i * DAY_W;
+    lcd.fillRoundRect(x, DAYS_Y, DAY_W - 4, DAYS_H, ui::theme().square ? 0 : 6, set ? ui::dim(ui::theme().accent) : ui::buttonBg());
+    char c[2] = {DAY_LETTERS[i], 0};
+    ui::smallLabel(lcd, c, x + (DAY_W - 4) / 2, DAYS_Y + DAYS_H / 2, middle_center, set ? TFT_BLACK : TFT_LIGHTGREY);
+  }
+}
+
+static void drawAlarmSound() {
+  ui::clearRect(lcd, 0, 162, lcd.width(), 22);
+  ui::smallLabel(lcd, soundName(editAlarm.sound), 160, 173, middle_center, TFT_CYAN);
+  soundBtn().draw(lcd);
+}
+
+static void drawAlarmEdit() {
+  screen = Screen::AlarmEdit;
+  ui::clear(lcd);
+  hourUpBtn.draw(lcd);
+  minUpBtn.draw(lcd);
+  hourDownBtn.draw(lcd);
+  minDownBtn.draw(lcd);
+  if (editIndex >= 0) trashBtn().draw(lcd);
+  doneBtn.draw(lcd);
+  drawAlarmTime();
+  drawDays();
+  drawAlarmSound();
+}
+
+static void showAlarmEdit(int index) {
+  editIndex = index;
+  editAlarm = index >= 0 ? alarms.items[index] : AlarmEntry();
+  deleteArmed = false;
+  drawAlarmEdit();
+}
+
+static void drawAlarmRow(int i) {
+  const AlarmEntry& a = alarms.items[i];
+  int y = i * ROW_H;
+  ui::clearRect(lcd, 0, y, 248, ROW_H);
+  char buf[8];
+  formatAlarm(buf, sizeof buf, a);
+  ui::label(lcd, buf, 10, y + ROW_H / 2, middle_left);
+  if (!a.days) {
+    ui::smallLabel(lcd, "once", 100, y + ROW_H / 2, middle_left, TFT_LIGHTGREY);
+  } else {
+    for (int d = 0; d < 7; d++) {
+      char c[2] = {DAY_LETTERS[d], 0};
+      ui::smallLabel(lcd, c, 104 + d * 20, y + ROW_H / 2, middle_center, a.days & (1 << d) ? TFT_CYAN : TFT_DARKGREY);
+    }
+  }
+  rowToggleBtn(i).draw(lcd);
+}
+
+static void showAlarmList() {
+  screen = Screen::AlarmList;
+  ui::clear(lcd);
+  for (int i = 0; i < alarms.count; i++) drawAlarmRow(i);
+  listBackBtn.draw(lcd);
+  if (alarms.count < MAX_ALARMS) addAlarmBtn.draw(lcd);
+}
+
+static void deleteAlarm(int i) {
+  if (i < 0 || i >= alarms.count) return;
+  memmove(&alarms.items[i], &alarms.items[i + 1], (alarms.count - i - 1) * sizeof(AlarmEntry));
+  alarms.count--;
+  saveAlarms(alarms);
+  alarmClock.removed(i);
+  if (ringingIndex == i) ringingIndex = -1;
+  else if (ringingIndex > i) ringingIndex--;
+  if (screen == Screen::AlarmEdit) {
+    if (editIndex == i) return showAlarmList();
+    if (editIndex > i) editIndex--;
+  }
+}
+
+static bool storeAlarm(int i, const AlarmEntry& a) {
+  if (i < 0) {
+    if (alarms.count >= MAX_ALARMS) return false;
+    i = alarms.count++;
+  }
+  if (i >= alarms.count) return false;
+  alarms.items[i] = a;
+  if (!a.on) alarmClock.cancel(i);
+  saveAlarms(alarms);
+  return true;
+}
+
+static void drawRadioTime(time_t t) {
+  struct tm now;
+  localtime_r(&t, &now);
+  if (now.tm_min == lastRadioMinute) return;
+  lastRadioMinute = now.tm_min;
+  char buf[8];
+  strftime(buf, sizeof buf, "%H:%M", &now);
+  ui::clearRect(lcd, 0, 0, lcd.width(), 40);
+  ui::label(lcd, buf, 160, 20);
+}
+
+static void drawStation() {
+  const Station* s = station(cfg.radioIndex);
+  String name = s ? s->name : "-";
+  if (name.length() > 24) name = name.substring(0, 23) + "~";
+  ui::clearRect(lcd, 0, 44, lcd.width(), 60);
+  ui::label(lcd, name.c_str(), 160, 74);
+}
+
+static void showRadio() {
+  screen = Screen::Radio;
+  lastRadioMinute = -1;
+  ui::clear(lcd);
+  drawRadioTime(time(nullptr));
+  drawStation();
+  prevBtn.draw(lcd);
+  playBtn().draw(lcd);
+  nextBtn.draw(lcd);
+  radioCloseBtn.draw(lcd);
+}
+
+static void playRadio() {
+  voiceStart = 0;
+  voiceResumeRadio = false;
+  const Station* s = station(cfg.radioIndex);
+  radioOn = s != nullptr;
+  if (s) audioPlay(s->url);
+  else audioStop();
+}
+
+static void stopRadio() {
+  voiceStart = 0;
+  voiceResumeRadio = false;
+  radioOn = false;
+  audioStop();
+}
+
+static void changeStation(int delta) {
+  if (stations.count == 0) return;
+  cfg.radioIndex = (cfg.radioIndex + stations.count + delta) % stations.count;
+  saveConfig(cfg);
+  if (screen == Screen::Radio) drawStation();
+  if (radioOn) playRadio();
+}
+
+static void startRinging(time_t now, int index) {
+  screen = Screen::Ringing;
+  ringingIndex = index;
+  int8_t sound = SOUND_BEEP;
+  if (index >= 0 && index < alarms.count) {
+    sound = alarms.items[index].sound;
+    if (!alarms.items[index].days && alarms.items[index].on) {
+      alarms.items[index].on = false;
+      saveAlarms(alarms);
+    }
+  }
+  ringStart = now;
+  radioOn = false;
+  previewUntil = 0;
+  voiceStart = 0;
+  voiceResumeRadio = false;
+  ringStreamed = startSound(sound);
+  lastHeard = millis();
+  char buf[8];
+  struct tm t;
+  localtime_r(&now, &t);
+  strftime(buf, sizeof buf, "%H:%M", &t);
+  const ui::Theme& th = ui::theme();
+  lcd.fillScreen(ui::scale(th.ringBg));
+  ui::bellIcon(lcd, 160, 24, ui::scale(th.ringDigits));
+  lcd.setFont(&fonts::Font7);
+  lcd.setTextDatum(middle_center);
+  glowText(lcd, buf, 160, 88, th.ringGlow, 2);
+  lcd.setTextColor(ui::scale(th.ringDigits));
+  lcd.drawString(buf, 160, 88);
+  int r = th.square ? 0 : 10;
+  for (auto b : {std::make_pair(&snoozeBtn, std::make_pair(th.snoozeFill, th.snoozeIcon)),
+                 std::make_pair(&stopBtn, std::make_pair(th.stopFill, th.stopIcon))}) {
+    lcd.fillRoundRect(b.first->x, b.first->y, b.first->w, b.first->h, r, ui::scale(b.second.first));
+    b.first->icon(lcd, b.first->x + b.first->w / 2, b.first->y + b.first->h / 2, ui::scale(b.second.second));
+  }
+}
+
+static void endRinging() {
+  audioStop();
+  showClock();
+}
+
+static void ring() {
+  if (time(nullptr) - ringStart > RING_SECONDS) return endRinging();
+  if (!ringStreamed) return;
+  if (audioPlaying()) lastHeard = millis();
+  else if (millis() - lastHeard > STREAM_GRACE_MS) {
+    Serial.println("alarm sound silent, falling back to beep");
+    ringStreamed = false;
+    audioSynth(Synth::Beep);
+  }
+}
+
+static void drawClock(const struct tm& now) {
+  const ui::Theme& th = ui::theme();
+  char buf[32];
+  int cx = face.width() / 2;
+  ui::background(face, 0, 0, face.width(), face.height(), FACE_Y);
+  ui::sun(face, cx, face.height(), 60);
+  face.setTextDatum(middle_center);
+
+  strftime(buf, sizeof buf, "%H:%M:%S", &now);
+  face.setFont(&fonts::Font7);
+  if (th.chrome) {
+    glowText(face, buf, cx, 44, th.glow, -2);
+  } else if (th.amber) {
+    glowText(face, buf, cx, 44, th.glow, -1);
+  } else {
+    glowText(face, buf, cx, 44, th.glow, 3);
+  }
+  uint16_t core = ui::scale(th.amber ? th.accent : 0xFFFF);
+  face.setTextColor(core);
+  face.drawString(buf, cx, 44);
+  if (th.chrome) chromeDigits(face, cx - face.textWidth(buf) / 2, 20, face.textWidth(buf), 48, core);
+
+  strftime(buf, sizeof buf, "%a %d %b %Y", &now);
+  face.setFont(&fonts::FreeSans12pt7b);
+  face.setTextColor(ui::dim(th.text));
+  face.drawString(buf, cx, 114);
+  if (th.amber) {
+    for (int y = 0; y < face.height(); y += 3) face.drawFastHLine(0, y, face.width(), TFT_BLACK);
+    ui::stripe(face, 1);
+  }
+  face.pushSprite(0, FACE_Y);
+}
+
+static void tickClock(time_t t) {
+  if (t == lastDrawn) return;
+  lastDrawn = t;
+  struct tm now;
+  localtime_r(&t, &now);
+  drawClock(now);
+  if (now.tm_min != lastNextMinute) {
+    lastNextMinute = now.tm_min;
+    drawNextAlarm(t);
+  }
+}
+
+static void step(uint8_t& v, int delta, int lo, int hi) { v = v + delta < lo ? hi : v + delta > hi ? lo : v + delta; }
+
+static void changeVolume(int delta) {
+  cfg.volume = constrain(cfg.volume + delta, 1, VOLUME_MAX);
+  saveConfig(cfg);
+  audioSetVolume(cfg.volume, VOLUME_MAX);
+  showSettings();
+  if (!radioOn) audioTone(1000, 120);
+}
+
+static void changeBrightness(int delta) {
+  cfg.brightness = constrain(cfg.brightness + delta, 1, BRIGHTNESS_MAX);
+  saveConfig(cfg);
+  ui::brightness() = cfg.brightness;
+  showSettings();
+}
+
+static void handleRepeatable(int x, int y) {
+  if (hourUpBtn.hit(x, y)) step(editAlarm.hour, 1, 0, 23);
+  else if (hourDownBtn.hit(x, y)) step(editAlarm.hour, -1, 0, 23);
+  else if (minUpBtn.hit(x, y)) step(editAlarm.minute, 1, 0, 59);
+  else if (minDownBtn.hit(x, y)) step(editAlarm.minute, -1, 0, 59);
+  else return;
+  drawAlarmTime();
+}
+
+static void handleTap(int x, int y) {
+  switch (screen) {
+    case Screen::Clock:
+      if (gearBtn.hit(x, y)) showSettings();
+      else if (bellBtn().hit(x, y)) showAlarmList();
+      else if (radioBtn().hit(x, y)) showRadio();
+      break;
+    case Screen::Settings:
+      if (wifiBtn.hit(x, y)) setupFlow(true);
+      else if (!pinIsDefault() && pinBtn.hit(x, y)) {
+        authReset();
+        pinFlashUntil = millis() + 1500;
+        showSettings();
+      }
+      else if (volDownBtn.hit(x, y)) changeVolume(-1);
+      else if (volUpBtn.hit(x, y)) changeVolume(1);
+      else if (briDownBtn.hit(x, y)) changeBrightness(-1);
+      else if (briUpBtn.hit(x, y)) changeBrightness(1);
+      else if (closeBtn.hit(x, y)) showClock();
+      break;
+    case Screen::AlarmList:
+      if (listBackBtn.hit(x, y)) {
+        showClock();
+      } else if (alarms.count < MAX_ALARMS && addAlarmBtn.hit(x, y)) {
+        showAlarmEdit(-1);
+      } else if (y < alarms.count * ROW_H) {
+        int i = y / ROW_H;
+        if (rowToggleBtn(i).hit(x, y)) {
+          alarms.items[i].on = !alarms.items[i].on;
+          if (!alarms.items[i].on) alarmClock.cancel(i);
+          saveAlarms(alarms);
+          drawAlarmRow(i);
+        } else {
+          showAlarmEdit(i);
+        }
+      }
+      break;
+    case Screen::AlarmEdit:
+      if (y >= DAYS_Y && y < DAYS_Y + DAYS_H) {
+        editAlarm.days ^= 1 << constrain((x - 5) / DAY_W, 0, 6);
+        drawDays();
+      } else if (soundBtn().hit(x, y)) {
+        editAlarm.sound = nextSound(editAlarm.sound);
+        drawAlarmSound();
+        radioOn = false;
+        startSound(editAlarm.sound);
+        previewUntil = millis() + PREVIEW_MS;
+      } else if (editIndex >= 0 && trashBtn().hit(x, y)) {
+        if (!deleteArmed) {
+          deleteArmed = true;
+          trashBtn().draw(lcd);
+        } else {
+          stopPreview();
+          deleteAlarm(editIndex);
+          showAlarmList();
+        }
+      } else if (doneBtn.hit(x, y)) {
+        stopPreview();
+        editAlarm.on = true;
+        storeAlarm(editIndex, editAlarm);
+        showAlarmList();
+      } else {
+        handleRepeatable(x, y);
+      }
+      break;
+    case Screen::Ringing:
+      if (snoozeBtn.hit(x, y)) {
+        alarmClock.snooze(ringingIndex, time(nullptr));
+        endRinging();
+      } else if (stopBtn.hit(x, y)) {
+        alarmClock.cancel();
+        endRinging();
+      }
+      break;
+    case Screen::Radio:
+      if (prevBtn.hit(x, y)) changeStation(-1);
+      else if (nextBtn.hit(x, y)) changeStation(1);
+      else if (playBtn().hit(x, y)) {
+        radioOn ? stopRadio() : playRadio();
+        playBtn().draw(lcd);
+      } else if (radioCloseBtn.hit(x, y)) {
+        showClock();
+      }
+      break;
+    case Screen::Error:
+      if (retryBtn.hit(x, y)) connectStored();
+      else if (setupBtn.hit(x, y)) setupFlow(false);
+      break;
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  delay(2000);
+  Serial.printf("reset reason %d\n", (int)esp_reset_reason());
+  loadConfig(cfg);
+  loadAlarms(alarms, cfg);
+  loadStations(stations);
+  authBegin();
+  soundsBegin();
+  ui::brightness() = cfg.brightness;
+  ui::themeIndex() = cfg.theme;
+  lcd.init();
+  lcd.setRotation(5);
+  if (!face.createSprite(lcd.width(), 140)) Serial.println("face sprite alloc failed");
+  printControllerId();
+  ui::clear(lcd);
+  if (audioBegin()) audioSetVolume(cfg.volume, VOLUME_MAX);
+  connectStored();
+}
+
+void loop() {
+  int x, y;
+  Touch ev = touchPoll(lcd, x, y);
+  if (ev == Touch::Tap) {
+    pressScreen = screen;
+    handleTap(x, y);
+  } else if (ev == Touch::Repeat && screen == Screen::AlarmEdit && pressScreen == Screen::AlarmEdit) {
+    handleRepeatable(x, y);
+  }
+
+  time_t t = time(nullptr);
+  if (t >= TIME_VALID) {
+    int due = alarmClock.due(alarms, t);
+    if (due >= 0) startRinging(t, due);
+  }
+
+  webLoop();
+  if (screen == Screen::Ringing) ring();
+  if (screen == Screen::Clock && t >= TIME_VALID) tickClock(t);
+  if (screen == Screen::Radio) drawRadioTime(t);
+  if (previewUntil && millis() > previewUntil) stopPreview();
+  if (voiceStart && audioPlaying() && millis() - voiceStart > 800) voiceHeard = true;
+  if (voiceStart && millis() - voiceStart > 1500 && (audioIdle() || millis() - voiceStart > VOICE_MAX_MS)) {
+    voiceStart = 0;
+    if (!voiceHeard) appVoiceStatus("Could not decode this file");
+    else voiceStatus = "Played";
+    audioStop();
+    if (voiceResumeRadio) playRadio();
+    voiceResumeRadio = false;
+    if (screen == Screen::Clock) showClock();
+  }
+  if (voiceFailUntil && millis() > voiceFailUntil) {
+    voiceFailUntil = 0;
+    if (screen == Screen::Clock) showClock();
+  }
+  if (pinFlashUntil && millis() > pinFlashUntil) {
+    pinFlashUntil = 0;
+    if (screen == Screen::Settings) showSettings();
+  }
+  delay(50);
+}
+
+static void refreshScreen() {
+  switch (screen) {
+    case Screen::Clock: return showClock();
+    case Screen::Settings: return showSettings();
+    case Screen::AlarmList: return showAlarmList();
+    case Screen::AlarmEdit: return drawAlarmEdit();
+    case Screen::Radio: return showRadio();
+    default: return;
+  }
+}
+
+const Config& appConfig() { return cfg; }
+const StationList& appStations() { return stations; }
+bool appRadioOn() { return radioOn; }
+bool appRinging() { return screen == Screen::Ringing; }
+const char* appSoundName(int8_t sound) { return soundName(sound); }
+
+const AlarmList& appAlarms() { return alarms; }
+
+bool appSaveAlarm(int index, const AlarmEntry& a) {
+  if (!storeAlarm(index, a)) return false;
+  if (screen != Screen::AlarmEdit) refreshScreen();
+  return true;
+}
+
+bool appDeleteAlarm(int index) {
+  if (index < 0 || index >= alarms.count) return false;
+  deleteAlarm(index);
+  if (screen != Screen::AlarmEdit) refreshScreen();
+  return true;
+}
+
+void appPreview(int8_t sound) {
+  if (screen == Screen::Ringing) return;
+  radioOn = false;
+  startSound(sound);
+  previewUntil = millis() + PREVIEW_MS;
+  if (screen == Screen::Radio || screen == Screen::Clock) refreshScreen();
+}
+
+void appSetVolume(uint8_t level) {
+  cfg.volume = level;
+  saveConfig(cfg);
+  audioSetVolume(cfg.volume, VOLUME_MAX);
+  if (screen == Screen::Settings) showSettings();
+}
+
+void appSetBrightness(uint8_t level) {
+  cfg.brightness = level;
+  saveConfig(cfg);
+  ui::brightness() = cfg.brightness;
+  refreshScreen();
+}
+
+void appRadioPlay(bool on) {
+  if (screen == Screen::Ringing) return;
+  previewUntil = 0;
+  on ? playRadio() : stopRadio();
+  if (screen == Screen::Radio || screen == Screen::Clock) refreshScreen();
+}
+
+void appRadioStep(int delta) {
+  changeStation(delta);
+}
+
+void appRing(bool snooze) {
+  if (screen != Screen::Ringing) return;
+  snooze ? alarmClock.snooze(ringingIndex, time(nullptr)) : alarmClock.cancel();
+  endRinging();
+}
+
+bool appAddStation(const char* name, const char* url) {
+  bool added = addStation(stations, name, url);
+  if (added && screen == Screen::AlarmEdit) drawAlarmSound();
+  if (added && screen == Screen::Radio) drawStation();
+  return added;
+}
+
+void appRemoveStation(int index) {
+  removeStation(stations, index);
+  stationRemoved(index);
+}
+
+void appSoundChanged() {
+  if (screen == Screen::AlarmEdit) drawAlarmSound();
+}
+
+void appPinChanged() {
+  if (screen == Screen::Settings) showSettings();
+}
+
+void appPlayVoice(const char* path) {
+  if (screen == Screen::Ringing) return appVoiceStatus("Alarm is ringing");
+  previewUntil = 0;
+  if (!voiceStart) voiceResumeRadio = radioOn;
+  radioOn = false;
+  voiceStart = millis();
+  voiceHeard = false;
+  voiceStatus = "Playing";
+  audioPlayFile(path, false);
+  if (screen == Screen::Clock) ui::speakerIcon(lcd, 30, 218, ui::dim(TFT_GREEN));
+}
+
+const char* appVoiceStatus() { return voiceStatus.c_str(); }
+
+void appVoiceStatus(const char* status) {
+  voiceStatus = status;
+  Serial.printf("voice: %s\n", status);
+  voiceFailUntil = millis() + 4000;
+  if (screen == Screen::Clock) {
+    clockFloor(0, 60);
+    ui::voiceFailIcon(lcd, 22, 218);
+  }
+}
+
+void appSetTheme(uint8_t theme) {
+  cfg.theme = theme;
+  saveConfig(cfg);
+  ui::themeIndex() = theme;
+  refreshScreen();
+}
+
+void appRadioSelect(int index) {
+  if (screen == Screen::Ringing || index < 0 || index >= stations.count) return;
+  cfg.radioIndex = index;
+  saveConfig(cfg);
+  previewUntil = 0;
+  playRadio();
+  if (screen == Screen::Radio || screen == Screen::Clock) refreshScreen();
+}

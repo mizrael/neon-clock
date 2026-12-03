@@ -1,0 +1,570 @@
+#include "web.hpp"
+
+#include <LittleFS.h>
+#include <WebServer.h>
+
+#include "app.hpp"
+#include "auth.hpp"
+#include "sounds.hpp"
+
+static WebServer server(80);
+static bool running;
+
+static const char PAGE[] PROGMEM = R"HTML(<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=theme-color content="#0d0221"><title>Clock</title>
+<script>document.documentElement.className="th"+(localStorage.th||0)</script><style>
+html,.th0{--bg:linear-gradient(#0d0221,#1a0b3d 40%,#0d0221);--hdr:linear-gradient(#0d0221,#2b0f55 75%,#4a145f);--fg:#e8e4ff;--mut:#a998d6;--a1:#05d9e8;--a2:#ff2a6d;--a3:#ff2fd6;--card:#ffffff08;--line:#6b4fa0;--in:#1a0b3d;--pri:linear-gradient(90deg,#ff2a6d,#d300c5);--prifg:#fff;--gl:1;--r:14px;--rp:24px;--font:"Avenir Next","Helvetica Neue",Arial,sans-serif;--mono:"DIN Alternate","Courier New",monospace;--sunA:#ffd23f;--sunB:#ff2a6d;--floor:#14062c;--clk:#fff;--ok:#39ff14}
+.th1{--bg:linear-gradient(#2a0f45,#3b1458 55%,#541a5e);--hdr:linear-gradient(#1e0b3a,#7a1f6e 45%,#ff5d73 80%,#ffa24c);--fg:#fff3f8;--mut:#d9b9e6;--a1:#ffd23f;--a2:#ff6b3d;--a3:#ffb3e0;--card:#ffffff12;--line:#ff8fb3;--in:#3b1458;--pri:linear-gradient(#ffd23f,#ff6b3d 55%,#ff2a6d);--prifg:#2a0f45;--gl:.4;--sunA:#fff3a1;--sunB:#ff6b3d;--floor:linear-gradient(#5b1f6e,#2a0f45);--ok:#7dffb0}
+.th2{--bg:#000;--hdr:#000;--fg:#ffb000;--mut:#c98a00;--a1:#ffb000;--a2:#ffb000;--a3:#ffb000;--card:#000;--line:#ffb00099;--in:#000;--pri:#ffb000;--prifg:#000;--gl:.5;--r:0px;--rp:0px;--font:"VT323","Courier New",monospace;--mono:"Courier New",monospace;--clk:#ffb000;--ok:#ffb000}
+.th3{--bg:#f4f1ee;--hdr:#f4f1ee;--fg:#2a2a2e;--mut:#6f6a65;--a1:#c8102e;--a2:#c8102e;--a3:#c8102e;--card:#fff;--line:#ddd6cf;--in:#fff;--pri:#c8102e;--prifg:#fff;--gl:0;--r:18px;--rp:16px;--font:-apple-system,Roboto,sans-serif;--mono:-apple-system,Roboto,sans-serif;--clk:#2a2a2e;--ok:#2e8b57}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--bg) fixed;color:var(--fg);font:16px var(--font)}
+svg{width:24px;height:24px;fill:currentColor;flex:none}button,input,select{font:inherit;color:inherit}
+header{position:relative;height:170px;overflow:hidden;display:flex;justify-content:space-between;align-items:flex-start;padding:16px 18px;background:var(--hdr)}
+header:before{content:"";position:absolute;left:50%;top:58px;width:140px;height:140px;margin-left:-70px;border-radius:50%;background:linear-gradient(var(--sunA),var(--sunB));--m:linear-gradient(#000 0 52%,#0000 52% 56%,#000 56% 64%,#0000 64% 69%,#000 69% 75%,#0000 75% 81%,#000 81%);-webkit-mask:var(--m);mask:var(--m)}
+header:after{content:"";position:absolute;left:-50%;right:-50%;bottom:0;height:56px;background:linear-gradient(var(--a3) 2px,#0000 2px) 0 0/100% 14px,linear-gradient(90deg,var(--a3) 2px,#0000 2px) 0 0/34px 100%,var(--floor);transform:perspective(120px) rotateX(55deg);transform-origin:bottom;border-top:2px solid var(--a3)}
+.th2 header,.th3 header{height:auto;padding-bottom:20px}.th2 header:before,.th3 header:before{display:none}
+.th2 header{margin:10px 10px 0;border:3px double var(--a1)}.th2 header:after{left:0;right:0;height:6px;transform:none;border:0;background:linear-gradient(#e8323e 0 1px,#f58220 1px 2px,#fdd103 2px 3px,#4ab748 3px 4px,#2a9bd8 4px 5px,#8f4c9f 5px 6px)}
+.th3 header:after{display:none}
+.th2 body:after{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,#0000 0 2px,#0006 2px 3px)}.th2{text-transform:uppercase}
+header>*{position:relative;z-index:1}
+#clk{font:700 44px/1 var(--mono);letter-spacing:2px;color:var(--clk);text-shadow:0 0 calc(12px*var(--gl)) var(--a1),0 0 calc(24px*var(--gl)) var(--a1)}
+.th1 #clk{background:linear-gradient(#fff 0 45%,#7fd6ff 50%,#1d3a6b 52%,#e9f3ff 85%);-webkit-background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 2px 0 #2a0f45)}
+#date{font:700 11px Arial;letter-spacing:4px;margin-top:6px;color:var(--a1);text-transform:uppercase}.th1 #date{color:#ffe1f0}
+.hs{display:flex;flex-direction:column;gap:6px;align-items:flex-end;font:700 14px var(--font)}.hs span{display:flex;align-items:center;gap:4px}.hs svg{width:18px;height:18px;color:var(--a2)}
+nav{display:flex;gap:8px;padding:12px 14px;position:sticky;top:0;z-index:5;background:var(--bg)}
+nav a{flex:1;height:48px;display:grid;place-items:center;border-radius:var(--rp);border:2px solid var(--a1);color:var(--a1);box-shadow:0 0 calc(8px*var(--gl)) var(--a1)}
+nav a.act{background:var(--pri);border-color:transparent;color:var(--prifg);box-shadow:0 0 calc(16px*var(--gl)) var(--a2)}
+.th3 nav a{border-color:var(--line);color:var(--mut)}
+main{padding:4px 14px 24px;max-width:520px;margin:0 auto}.tab{display:none}.tab.on{display:block}
+.card{background:var(--card);border:1.5px solid var(--a1);border-radius:var(--r);padding:14px;margin-bottom:12px;box-shadow:0 0 calc(12px*var(--gl)) color-mix(in srgb,var(--a1) 30%,transparent)}
+.th3 .card{border-color:transparent;box-shadow:0 2px 10px #0001}.th2 .card{border-style:dashed}
+.card.off{border-color:var(--line);box-shadow:none}.card.off .t{color:var(--mut);text-shadow:none;-webkit-text-fill-color:var(--mut)}
+.row{display:flex;align-items:center;gap:10px}.grow{flex:1;min-width:0}
+.t{flex:1;min-width:0;background:none;border:0;font:700 38px var(--mono);color:var(--clk);text-shadow:0 0 calc(10px*var(--gl)) var(--a1);padding:0;color-scheme:dark}.th3 .t{color-scheme:light}
+.days{display:flex;gap:5px;margin:12px 0}.days label{flex:1;height:44px;display:grid;place-items:center;border-radius:var(--rp);border:1.5px solid var(--line);color:var(--mut);font:700 13px var(--font)}
+.days input,.sw input{position:absolute;opacity:0;pointer-events:none}.days label:has(input:checked){border-color:transparent;background:var(--pri);color:var(--prifg);box-shadow:0 0 calc(10px*var(--gl)) var(--a2)}
+.sw{position:relative;width:56px;height:32px;border-radius:var(--rp);border:2px solid var(--line);flex:none}.sw:after{content:"";position:absolute;top:4px;left:4px;width:20px;height:20px;border-radius:var(--rp);background:var(--line);transition:.15s}
+.sw:has(input:checked){border-color:var(--a1);box-shadow:0 0 calc(10px*var(--gl)) var(--a1)}.sw:has(input:checked):after{left:28px;background:var(--a1)}
+select,.in{flex:1;min-width:0;height:44px;border-radius:var(--rp);border:1.5px solid var(--line);background:var(--in);padding:0 14px}
+.ib{width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:50%;border:2px solid var(--a1);background:none;color:var(--a1);padding:0}.th2 .ib{border-radius:0}.ib.dim{border-color:var(--line);color:var(--mut)}
+.pri{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;border:0;border-radius:calc(var(--rp) + 2px);background:var(--pri);color:var(--prifg);font:800 15px var(--font);letter-spacing:4px;text-transform:uppercase;box-shadow:0 0 calc(18px*var(--gl)) var(--a2)}
+.ok{font-size:13px;color:var(--ok);min-height:16px;margin-top:6px}
+#ring{display:none;border-color:var(--a2)}#ring .pri{flex:1}
+.art{width:120px;height:120px;margin:6px auto 0;border-radius:50%;display:grid;place-items:center;border:3px solid var(--a3);color:var(--a1);box-shadow:0 0 calc(18px*var(--gl)) var(--a3)}.art svg{width:56px;height:56px}
+.th1 .art,.th3 .art{background:var(--pri);color:var(--prifg);border:0}.th2 .art{border-radius:0;border-style:double}
+#st{margin:14px 0 0;text-align:center;font:800 20px var(--font);text-shadow:0 0 calc(10px*var(--gl)) var(--a3)}
+.tp{display:flex;justify-content:center;align-items:center;gap:28px;margin:18px 0}.tp .pri{width:84px;height:84px;border-radius:50%;padding:0}.th2 .tp .pri{border-radius:0}.tp .pri svg{width:36px;height:36px}
+.li{display:flex;align-items:center;gap:12px;min-height:52px;padding:4px;border:1px solid var(--line);border-radius:12px;margin-bottom:6px}.th2 .li{border-radius:0}.li span:first-child{padding-left:10px}.li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.li small{color:var(--mut)}.li.cur{border-color:var(--a1);color:var(--a1)}
+.th3 .li{background:#fff;border-color:transparent}
+form.row{margin-top:10px}
+.mic{display:none;width:190px;height:190px;margin:30px auto 0;border-radius:50%;border:3px solid var(--a2);background:radial-gradient(color-mix(in srgb,var(--a2) 35%,transparent),transparent 70%);color:var(--fg);box-shadow:0 0 calc(30px*var(--gl)) var(--a2);touch-action:none;-webkit-user-select:none;user-select:none}.th2 .mic{border-radius:0;border-style:double}.mic svg{width:76px;height:76px}.mic.rec,.th3 .mic{background:var(--pri);color:var(--prifg)}
+#vs{text-align:center;margin:22px 0;font-weight:700;color:var(--a1);min-height:20px}
+.fb{display:flex;justify-content:center;align-items:center;gap:8px;width:150px;height:48px;margin:0 auto;border-radius:var(--rp);border:2px solid var(--a1);color:var(--a1);cursor:pointer}.fb input{display:none}
+.sl{display:flex;align-items:center;gap:12px;min-height:52px}.sl>svg{color:var(--a2)}.sl b{width:22px;text-align:right;color:var(--a1)}
+input[type=range]{flex:1;-webkit-appearance:none;appearance:none;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--a1),var(--a2)) 0/var(--p,50%) 100% no-repeat,var(--line);box-shadow:0 0 calc(10px*var(--gl)) var(--a1)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:#fff;border:2px solid var(--a2)}
+input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:#fff;border:2px solid var(--a2)}
+.cap{font-size:14px;color:var(--mut)}.ver{text-align:center;font-size:12px;color:var(--mut);margin-top:16px}
+.sws{display:flex;gap:14px;justify-content:center}.sws button{width:48px;height:48px;border-radius:50%;border:3px solid var(--line);padding:0}.sws button.act{border-color:var(--fg);box-shadow:0 0 10px var(--a1)}
+#pair{display:none;padding:30px 20px;text-align:center}#pair .t{text-align:center;width:100%;border-bottom:2px solid var(--a1);margin:20px 0}
+</style>
+<header><div><div id=clk>--:--</div><div id=date></div></div><div class=hs><span id=nxt></span><span id=rad></span></div></header>
+<div id=pair><i data-i=lock style="color:#ff2a6d"></i><input id=pin class=t inputmode=numeric maxlength=4 placeholder="PIN" autocomplete=off><button class=pri id=pb>Pair</button></div>
+<div id=main style=display:none><nav><a href=#alarms data-i=bell></a><a href=#radio data-i=radio></a><a href=#voice data-i=mic></a><a href=#settings data-i=gear></a></nav>
+<main><div class=card id=ring><div class=row><button class=pri onclick="post('ring',{a:'snooze'})">Zz</button><button class=pri onclick="post('ring',{a:'stop'})" data-i=stop></button></div></div>
+<div class=tab id=t-alarms><div id=alarms></div><button class=pri id=addA><i data-i=plus></i>Alarm</button></div>
+<div class=tab id=t-radio><div class=art data-i=radio></div><p id=st></p>
+<div class=tp><button class=ib onclick="post('radio',{a:'prev'})" data-i=prev></button><button class=pri id=pp></button><button class=ib onclick="post('radio',{a:'next'})" data-i=next></button></div>
+<div id=list></div><form id=sf class=row><input id=q class=in placeholder="Find station"><button class=ib data-i=search></button></form><div id=res></div>
+<form id=uf class=row><input id=uu class=in placeholder="http://stream" inputmode=url><button class=ib data-i=plus></button></form></div>
+<div class=tab id=t-voice><button class=mic id=talk data-i=mic></button><p id=vs></p><label class=fb><i data-i=upload></i>File<input type=file id=vf accept="audio/*" capture></label></div>
+<div class=tab id=t-settings><div class=card><div class=sl><i data-i=vol></i><input type=range id=vol min=1 max=10><b id=volv></b></div><div class=sl><i data-i=sun></i><input type=range id=bri min=1 max=5><b id=briv></b></div></div>
+<div class=card><div class=row><i data-i=note style="color:#ff2a6d"></i><span class="grow cap" id=cs></span><label class=ib><i data-i=upload></i><input type=file id=f accept=".mp3,.wav,audio/mpeg,audio/wav" hidden></label><button class="ib dim" id=csd data-i=trash></button></div></div>
+<div class=card><form id=nf class=row><i data-i=lock style="color:#ff2a6d"></i><input id=np class=in inputmode=numeric maxlength=4 placeholder="New PIN" autocomplete=off><label class=sw><input type=checkbox id=pon></label><button class=ib data-i=check></button></form></div>
+<div class=card><div class=sws id=sws><button data-t=0 style="background:linear-gradient(#0d0221 45%,#ff2a6d 46% 60%,#05d9e8 61%)"></button><button data-t=1 style="background:linear-gradient(#7a1f6e,#ff6b3d,#ffd23f)"></button><button data-t=2 style="background:repeating-linear-gradient(0deg,#000 0 3px,#ffb000 3px 4px)"></button><button data-t=3 style="background:linear-gradient(135deg,#f4f1ee 50%,#c8102e 50%)"></button></div></div>
+<p class=ver>v14</p></div></main></div>
+<script>
+const IC={bell:'M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11a6 6 0 0 0-5-5.9V4a1 1 0 0 0-2 0v1.1A6 6 0 0 0 6 11v5l-2 2v1h16v-1z',
+radio:'M3 8l14-5 .7 1.9L8.6 8H21v13H3zm5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm6-5h5v-2h-5zm0 4h5v-2h-5z',
+mic:'M12 15a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v7a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12z',
+gear:'M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7 7 0 0 0-1.7-1L15 3h-4l-.3 2.9a7 7 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7 7 0 0 0 1.7 1L11 21h4l.3-2.9a7 7 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z',
+play:'M7 4v16l13-8z',stop:'M6 6h12v12H6z',prev:'M6 5h2v14H6zm3 7 10 7V5z',next:'M16 5h2v14h-2zM5 19l10-7L5 5z',plus:'M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z',
+trash:'M9 3h6l1 2h4v2H4V5h4zm-3 6h12l-1 12H7z',vol:'M4 9h4l5-4v14l-5-4H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z',
+sun:'M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM11 1h2v4h-2zm0 18h2v4h-2zM1 11h4v2H1zm18 0h4v2h-4z',lock:'M6 10V8a6 6 0 0 1 12 0v2h1v12H5V10zm2 0h8V8a4 4 0 0 0-8 0z',
+note:'M9 3v12.3A4 4 0 1 0 11 19V8h8V3z',upload:'M11 16V7.8L7.4 11.4 6 10l6-6 6 6-1.4 1.4L13 7.8V16zM5 18h14v2H5z',
+search:'M10 3a7 7 0 0 1 5.6 11.2l5.6 5.6-1.4 1.4-5.6-5.6A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z',check:'M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z'};
+const svg=k=>'<svg viewBox="0 0 24 24"><path d="'+IC[k]+'"/></svg>';const icons=r=>r.querySelectorAll('[data-i]').forEach(e=>e.insertAdjacentHTML('afterbegin',svg(e.dataset.i)));icons(document);
+const $=id=>document.getElementById(id);let S,editing=0,editingPin=0;
+function tab(){const t=(location.hash||localStorage.tab||'#alarms').slice(1);localStorage.tab='#'+t;
+document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('on',e.id=='t-'+t));document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('act',a.hash=='#'+t))}
+onhashchange=tab;tab();
+function li(t,sub,ico,fn,cls){const l=document.createElement('div'),s=document.createElement('span'),b=document.createElement('button');l.className='li'+(cls?' '+cls:'');
+s.textContent=t;if(sub){const m=document.createElement('small');m.textContent=' '+sub;s.append(m)}b.className='ib'+(ico=='trash'?' dim':'');b.innerHTML=svg(ico);b.onclick=fn;l.append(s,b);return l}
+async function post(p,data){const r=await fetch('/api/'+p,{method:'POST',body:data instanceof FormData?data:new URLSearchParams(data)});
+if(r.status==401)return show(0);if(!r.ok)alert(await r.text());refresh()}
+function show(paired){$('pair').style.display=paired?'none':'block';$('main').style.display=paired?'block':'none'}
+const p2=n=>String(n).padStart(2,'0');
+function fill(e){e.style.setProperty('--p',(e.value-e.min)/(e.max-e.min)*100+'%')}
+function nextAlarm(){const n=new Date();let best=null;for(const a of S.alarms){if(!a.on)continue;for(let d=0;d<8;d++){const t=new Date(n);t.setDate(n.getDate()+d);t.setHours(a.h,a.m,0,0);
+if(t<=n||(a.days&&!(a.days>>((t.getDay()+6)%7)&1)))continue;if(!best||t<best)best=t;break}}return best}
+function tick(){const n=new Date();$('clk').textContent=p2(n.getHours())+':'+p2(n.getMinutes());$('date').textContent=n.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})}
+tick();setInterval(tick,5000);
+async function refresh(){const r=await fetch('/api/state');if(r.status==401)return show(0);show(1);S=await r.json();
+$('ring').style.display=S.ringing?'block':'none';setTheme(S.theme);
+if(!editing){$('alarms').replaceChildren(...S.alarms.map(alarmRow));$('addA').style.display=S.alarms.length<6?'flex':'none'}
+const nx=nextAlarm();$('nxt').innerHTML=nx?svg('bell')+(nx.toDateString()==new Date().toDateString()?'':nx.toLocaleDateString(undefined,{weekday:'short'})+' ')+p2(nx.getHours())+':'+p2(nx.getMinutes()):'';
+$('rad').innerHTML=S.radio.on?svg('radio'):'';
+$('st').textContent=(S.stations[S.radio.index]||{name:'-'}).name;
+$('pp').innerHTML=svg(S.radio.on?'stop':'play');$('pp').onclick=()=>post('radio',{a:S.radio.on?'stop':'play'});
+for(const[k,v]of[['vol',S.volume],['bri',S.brightness]])if(document.activeElement!=$(k)){$(k).value=v;$(k+'v').textContent=v;fill($(k))}
+$('list').replaceChildren(...S.stations.map((s,i)=>{const cur=i==S.radio.index,on=cur&&S.radio.on,r=li(s.name,'','trash',()=>confirm('Remove '+s.name+'?')&&post('station/del',{i}),cur?'cur':''),b=document.createElement('button');
+b.className='ib';b.innerHTML=svg(on?'stop':'play');b.onclick=()=>post('radio',on?{a:'stop'}:{a:'select',i});r.prepend(b);return r}));
+if(!editingPin)$('pon').checked=S.pinOn;$('cs').textContent=S.custom.size?S.custom.path+' \u00b7 '+Math.round(S.custom.size/1024)+' KB':'\u2014';$('csd').style.visibility=S.custom.size?'visible':'hidden'}
+for(const k of['vol','bri']){$(k).oninput=e=>{$(k+'v').textContent=e.target.value;fill(e.target)};$(k).onchange=e=>post(k=='vol'?'volume':'brightness',{v:e.target.value})}
+function setTheme(t){localStorage.th=t;document.documentElement.className='th'+t;document.querySelectorAll('#sws button').forEach(b=>b.classList.toggle('act',b.dataset.t==t))}
+document.querySelectorAll('#sws button').forEach(b=>b.onclick=()=>{setTheme(b.dataset.t);post('theme',{v:b.dataset.t})});
+const DAYS='MTWTFSS';
+let saveChain=Promise.resolve(),saving=0;
+function alarmRow(a,i){const d=document.createElement('div');d.className='card'+(a.on?'':' off');
+d.innerHTML='<div class=row><input type=time class=t><label class=sw><input type=checkbox class=o></label></div>'+
+'<div class=days>'+[...DAYS].map((c,k)=>'<label><input type=checkbox class=d'+k+'>'+c+'</label>').join('')+'</div>'+
+'<div class=row><select class=s></select><button type=button class="ib p">'+svg('play')+'</button><button type=button class="ib dim dl">'+svg('trash')+'</button></div><div class=ok></div>';
+const q=c=>d.querySelector('.'+c);q('t').value=p2(a.h)+':'+p2(a.m);q('o').checked=a.on;for(let k=0;k<7;k++)q('d'+k).checked=a.days>>k&1;
+q('s').replaceChildren(...S.sounds.map(o=>{const e=new Option(o.name,o.id);e.selected=o.id==a.sound;return e}));
+const mark=t=>q('ok').textContent=t;
+async function doSave(){const[h,m]=q('t').value.split(':');if(h===undefined||m===undefined){mark('');return}
+let days=0;for(let k=0;k<7;k++)if(q('d'+k).checked)days|=1<<k;const body={i,h:+h,m:+m,on:q('o').checked?1:0,days,s:q('s').value};mark('saving...');d.classList.toggle('off',!body.on);
+for(let attempt=0;attempt<2;attempt++){let r;try{r=await fetch('/api/alarm',{method:'POST',body:new URLSearchParams({...body,rev:S.alarmRev})})}catch(e){mark('not saved');return}
+if(r.status==401)return show(0);if(r.status==409&&attempt==0){const st=await getState();if(st)S=st;continue}
+mark(r.ok?'saved \u2713':'not saved: '+await r.text());return}}
+function save(){saving++;editing=1;saveChain=saveChain.then(doSave).finally(()=>{if(--saving==0){editing=0;setTimeout(refresh,800)}})}
+let timer;d.addEventListener('focusin',()=>editing=1);d.addEventListener('focusout',()=>setTimeout(()=>{if(!saving&&!d.contains(document.activeElement))editing=0},700));
+q('t').onchange=()=>{clearTimeout(timer);timer=setTimeout(save,500)};q('o').onchange=save;q('s').onchange=save;for(let k=0;k<7;k++)q('d'+k).onchange=save;
+q('p').onclick=()=>post('preview',{s:q('s').value});
+q('dl').onclick=()=>{if(confirm('Delete this alarm?')){editing=0;post('alarm/del',{i,rev:S.alarmRev})}};return d}
+$('addA').onclick=()=>{editing=0;post('alarm',{i:-1,rev:S.alarmRev,h:7,m:0,on:0,days:31,s:-1})};
+$('pon').oninput=()=>editingPin=1;
+$('nf').onsubmit=e=>{e.preventDefault();editingPin=0;const p=$('np').value||(S.pinOn?'':'0000');if(!/^\d{4}$/.test(p))return alert('PIN must be 4 digits');
+post('pin',{pin:p,on:$('pon').checked?1:0});$('np').value=''};
+$('pb').onclick=async()=>{const r=await fetch('/api/pair',{method:'POST',body:new URLSearchParams({pin:$('pin').value})});
+if(!r.ok)return alert(await r.text());refresh()};
+$('sf').onsubmit=async e=>{e.preventDefault();$('res').textContent='...';
+try{const r=await fetch('https://all.api.radio-browser.info/json/stations/byname/'+encodeURIComponent($('q').value)+'?limit=30&hidebroken=true&order=clickcount&reverse=true');
+const l=(await r.json()).filter(s=>/^(MP3|AAC|AAC\+)$/i.test(s.codec));
+$('res').replaceChildren(...l.map(s=>li(s.name.trim(),s.codec+' '+(s.bitrate||'?')+'k','plus',()=>post('station/add',{name:s.name.trim(),url:s.url_resolved||s.url}))))}catch(e){$('res').textContent='Search needs internet'}};
+$('uf').onsubmit=e=>{e.preventDefault();post('station/add',{name:$('uu').value,url:$('uu').value});$('uu').value=''};
+$('csd').onclick=()=>confirm('Delete custom sound?')&&post('sound/del',{});
+function mono(a){const m=new Float32Array(a.length);for(let ch=0;ch<a.numberOfChannels;ch++){const d=a.getChannelData(ch);for(let k=0;k<a.length;k++)m[k]+=d[k]/a.numberOfChannels}return m}
+function viaElement(ctx,f){return new Promise((ok,fail)=>{const el=new Audio(URL.createObjectURL(f)),src=ctx.createMediaElementSource(el),p=ctx.createScriptProcessor(4096,1,1),parts=[];let len=0;
+p.onaudioprocess=e=>{const c=new Float32Array(e.inputBuffer.getChannelData(0));parts.push(c);len+=c.length};src.connect(p);p.connect(ctx.destination);
+const done=()=>{p.disconnect();const m=new Float32Array(len);let o=0;for(const c of parts){m.set(c,o);o+=c.length}ok(m)};
+el.onended=()=>setTimeout(done,400);el.onerror=()=>fail(new Error('player: '+(el.error&&el.error.message||el.error&&el.error.code)));setTimeout(()=>{el.pause();done()},31000);el.play().catch(fail)})}
+$('vf').onchange=async()=>{const f=$('vf').files[0];if(!f)return;$('vf').value='';$('vs').textContent='Converting...';
+const ctx=new AudioContext();ctx.resume();let pcm,errs=[];
+try{pcm=mono(await ctx.decodeAudioData(await f.arrayBuffer()))}catch(e){errs.push('decode: '+(e.message||e))}
+if(!pcm){$('vs').textContent='Converting (playing silently)...';try{pcm=await viaElement(ctx,f)}catch(e){errs.push(e.message||e)}}
+const rate=ctx.sampleRate;ctx.close();
+if(pcm&&pcm.length>rate/4)return sendVoice(await toWav(pcm,rate),'clip.wav');
+if(/\.(wav|mp3)$/i.test(f.name)&&f.size<=1048576)return sendVoice(f,f.name);
+$('vs').textContent='Could not convert '+(f.type||f.name||'file')+': '+errs.join('; ')};
+async function toWav(raw,rate){const RATE=16000,len=Math.min(raw.length,rate*30),n=Math.floor(len*RATE/rate)+Math.floor(RATE*0.3),off=new OfflineAudioContext(1,n,RATE),ab=off.createBuffer(1,len,rate);
+ab.copyToChannel(raw.subarray(0,len),0);const bs=off.createBufferSource();bs.buffer=ab;bs.connect(off.destination);bs.start();const pcm=(await off.startRendering()).getChannelData(0);
+let peak=0;for(const v of pcm)peak=Math.max(peak,Math.abs(v));const gain=peak>0?0.5/peak:1;
+const buf=new DataView(new ArrayBuffer(44+n*2)),w=(o,str)=>[...str].forEach((c,i)=>buf.setUint8(o+i,c.charCodeAt(0)));
+w(0,'RIFF');buf.setUint32(4,36+n*2,1);w(8,'WAVE');w(12,'fmt ');buf.setUint32(16,16,1);buf.setUint16(20,1,1);buf.setUint16(22,1,1);
+buf.setUint32(24,RATE,1);buf.setUint32(28,RATE*2,1);buf.setUint16(32,2,1);buf.setUint16(34,16,1);w(36,'data');buf.setUint32(40,n*2,1);
+for(let k=0;k<n;k++)buf.setInt16(44+k*2,Math.max(-1,Math.min(1,pcm[k]*gain))*32767,1);return new Blob([buf],{type:'audio/wav'})}
+async function getState(){const c=new AbortController(),t=setTimeout(()=>c.abort(),5000);
+try{return await (await fetch('/api/state',{signal:c.signal})).json()}catch(e){return null}finally{clearTimeout(t)}}
+async function sendVoice(blob,name){const d=new FormData();d.append('f',blob,name);$('vs').textContent='Sending...';
+const before=await getState(),seq=before?before.voiceSeq:-1,c=new AbortController(),t=setTimeout(()=>c.abort(),20000);
+try{const r=await fetch('/api/voice',{method:'POST',body:d,signal:c.signal});if(r.status==401)return show(0);
+if(!r.ok){$('vs').textContent=await r.text();return}}catch(e){}finally{clearTimeout(t)}
+$('vs').textContent='Waiting for the clock...';
+for(let i=0;i<20;i++){const st=await getState();if(st&&st.voiceSeq!=seq&&st.voice!='Playing'){$('vs').textContent=st.voice;return}
+await new Promise(z=>setTimeout(z,1500))}$('vs').textContent='No answer from the clock'}
+if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){const t=$('talk');t.style.display='grid';let rec=null;
+const RATE=16000,MAX=30;
+async function start(e){e.preventDefault();if(rec)return;rec={chunks:[],len:0};const r=rec;
+try{r.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:true,autoGainControl:false,channelCount:1}})}catch(err){rec=null;$('vs').textContent='Microphone blocked';return}
+if(rec!==r){r.stream.getTracks().forEach(x=>x.stop());return}
+r.ctx=new AudioContext();r.rate=r.ctx.sampleRate;const src=r.ctx.createMediaStreamSource(r.stream),proc=r.ctx.createScriptProcessor(4096,1,1);
+proc.onaudioprocess=ev=>{const c=new Float32Array(ev.inputBuffer.getChannelData(0));r.chunks.push(c);r.len+=c.length;if(r.len>=r.rate*MAX)stop()};
+src.connect(proc);proc.connect(r.ctx.destination);r.t0=Date.now();
+t.classList.add('rec');r.timer=setInterval(()=>$('vs').textContent='\u25cf '+Math.floor((Date.now()-r.t0)/1000)+' s',200)}
+async function stop(){const r=rec;if(!r)return;rec=null;t.classList.remove('rec');clearInterval(r.timer);
+if(r.stream)r.stream.getTracks().forEach(x=>x.stop());if(r.ctx)r.ctx.close();if(r.len<r.rate/2){$('vs').textContent='Too short';return}
+const len=Math.min(r.len,r.rate*MAX),raw=new Float32Array(len);let o=0;for(const c of r.chunks){raw.set(c.subarray(0,len-o),o);o+=c.length;if(o>=len)break}
+sendVoice(await toWav(raw,r.rate),'talk.wav')}
+t.onpointerdown=start;t.onpointerup=stop;t.onpointerleave=stop;t.onpointercancel=stop;t.oncontextmenu=e=>e.preventDefault()}
+$('f').onchange=()=>{const f=$('f').files[0];if(!f)return;$('f').value='';if(f.size>4194304)return alert('Max 4 MB');
+const d=new FormData();d.append('f',f,f.name);$('cs').textContent='Uploading...';post('sound',d)};
+refresh();setInterval(refresh,3000);
+</script>)HTML";
+
+static bool authorized() {
+  if (!authEnabled()) return true;
+  String cookie = server.header("Cookie");
+  int i = cookie.indexOf("t=");
+  return i >= 0 && authCheckToken(cookie.substring(i + 2, i + 34));
+}
+
+static bool guard() {
+  if (authorized()) return true;
+  server.send(401, "text/plain", "Not paired");
+  return false;
+}
+
+static void ok() { server.send(200, "text/plain", "ok"); }
+
+static String jsonEscape(const char* s) {
+  String out;
+  for (; *s; s++) {
+    unsigned char c = *s;
+    if (c == '"' || c == '\\') {
+      out += '\\';
+      out += (char)c;
+    } else if (c < 0x20) {
+      char buf[8];
+      snprintf(buf, sizeof buf, "\\u%04x", c);
+      out += buf;
+    } else {
+      out += (char)c;
+    }
+  }
+  return out;
+}
+
+static const char* TMP_PATH = "/upload.tmp";
+static const size_t VOICE_MAX = 1024 * 1024;
+
+struct UploadKind {
+  size_t max;
+  bool voice;
+};
+
+static const UploadKind CUSTOM_KIND{CUSTOM_SOUND_MAX, false};
+static const UploadKind VOICE_KIND{VOICE_MAX, true};
+static const UploadKind* kind;
+static File upload;
+static String uploadExt;
+static String uploadError = "No file";
+static size_t uploadSize;
+
+static String detectType(const uint8_t* b, size_t n, String& error) {
+  if (n >= 12 && !memcmp(b, "RIFF", 4) && !memcmp(b + 8, "WAVE", 4)) return ".wav";
+  if (n >= 3 && !memcmp(b, "ID3", 3)) return ".mp3";
+  if (n >= 2 && b[0] == 0xFF && (b[1] & 0xF6) == 0xF0) return kind->voice ? ".aac" : "";
+  if (n >= 2 && b[0] == 0xFF && (b[1] & 0xE0) == 0xE0) return ".mp3";
+  if (kind->voice && n >= 4 && !memcmp(b, "OggS", 4)) return ".ogg";
+  if (kind->voice && n >= 12 && !memcmp(b + 4, "ftyp", 4)) {
+    if (!memcmp(b + 8, "3g", 2)) error = "3GP/AMR not supported: record as M4A, MP3 or WAV";
+    return error.isEmpty() ? ".m4a" : "";
+  }
+  if (n >= 4 && b[0] == 0x1A && b[1] == 0x45 && b[2] == 0xDF && b[3] == 0xA3) error = "WebM not supported: record as M4A, MP3 or WAV";
+  if (error.isEmpty()) error = kind->voice ? "Unsupported audio: use M4A, MP3, AAC, OGG or WAV" : "Only MP3 or WAV";
+  return "";
+}
+
+static void handleUploadChunk(const UploadKind& k) {
+  HTTPUpload& u = server.upload();
+  if (u.status == UPLOAD_FILE_START) {
+    kind = &k;
+    uploadSize = 0;
+    uploadExt = "";
+    uploadError = authorized() ? "" : "Not paired";
+    if (uploadError.isEmpty()) upload = LittleFS.open(TMP_PATH, "w");
+  } else if (u.status == UPLOAD_FILE_WRITE && uploadError.isEmpty()) {
+    if (uploadSize == 0) uploadExt = detectType(u.buf, u.currentSize, uploadError);
+    if (uploadError.isEmpty() && uploadSize + u.currentSize > kind->max)
+      uploadError = String("Max ") + (kind->max >> 20) + " MB";
+    else if (uploadError.isEmpty() && upload.write(u.buf, u.currentSize) != u.currentSize)
+      uploadError = "Storage full";
+    uploadSize += u.currentSize;
+  } else if (u.status == UPLOAD_FILE_ABORTED) {
+    uploadError = "Upload aborted";
+  }
+  if (u.status == UPLOAD_FILE_END || u.status == UPLOAD_FILE_ABORTED || !uploadError.isEmpty()) {
+    if (upload) upload.close();
+  }
+}
+
+static bool finishUpload(const UploadKind& k) {
+  String error = kind != &k ? String("No file") : uploadError.isEmpty() && uploadSize == 0 ? String("No file") : uploadError;
+  kind = nullptr;
+  uploadError = "No file";
+  uploadSize = 0;
+  if (!guard()) {
+    LittleFS.remove(TMP_PATH);
+    return false;
+  }
+  if (!error.isEmpty()) {
+    LittleFS.remove(TMP_PATH);
+    server.send(400, "text/plain", error);
+    return false;
+  }
+  return true;
+}
+
+static void handleUploadDone() {
+  if (!finishUpload(CUSTOM_KIND)) return;
+  deleteCustomSound();
+  LittleFS.rename(TMP_PATH, String("/alarm") + uploadExt);
+  appSoundChanged();
+  server.send(200, "text/plain", "ok");
+}
+
+static String voicePath() {
+  File root = LittleFS.open("/");
+  for (File f = root.openNextFile(); f; f = root.openNextFile()) {
+    String name = f.name();
+    if (name.startsWith("voice.")) return "/" + name;
+  }
+  return String();
+}
+
+static bool fileContains(const char* path, const char* needle) {
+  File f = LittleFS.open(path, "r");
+  size_t n = strlen(needle), matched = 0;
+  while (f.available()) {
+    char c = f.read();
+    matched = c == needle[matched] ? matched + 1 : (c == needle[0] ? 1 : 0);
+    if (matched == n) return true;
+  }
+  return false;
+}
+
+static void handleVoiceLast() {
+  if (!guard()) return;
+  String path = voicePath();
+  if (path.isEmpty()) return server.send(404, "text/plain", "none");
+  File f = LittleFS.open(path, "r");
+  server.streamFile(f, "application/octet-stream");
+}
+
+static uint32_t voiceSeq;
+
+static void handleVoiceDone() {
+  voiceSeq++;
+  String err = uploadError;
+  if (!finishUpload(VOICE_KIND)) {
+    if (err != "Not paired") appVoiceStatus(err.isEmpty() ? "No file" : err.c_str());
+    return;
+  }
+  if (appRinging()) {
+    LittleFS.remove(TMP_PATH);
+    return server.send(409, "text/plain", "Alarm is ringing");
+  }
+  String old = voicePath();
+  if (!old.isEmpty()) LittleFS.remove(old);
+  String path = String("/voice") + uploadExt;
+  if (uploadExt == ".m4a" && fileContains(TMP_PATH, "alac")) {
+    LittleFS.remove(TMP_PATH);
+    appVoiceStatus("Apple Lossless not supported");
+    return server.send(400, "text/plain", "Apple Lossless (ALAC) not supported: set Voice Memos to Compressed, or use MP3/WAV");
+  }
+  LittleFS.rename(TMP_PATH, path);
+  appPlayVoice(path.c_str());
+  server.send(200, "text/plain", "ok");
+}
+
+static void setCookie() {
+  server.sendHeader("Set-Cookie", "t=" + authToken() + "; Path=/; Max-Age=31536000; SameSite=Strict; HttpOnly");
+}
+
+static void handlePair() {
+  if (!authCheckPin(server.arg("pin"))) return server.send(403, "text/plain", "Wrong PIN (5 tries, then 1 min lock)");
+  setCookie();
+  ok();
+}
+
+static void handlePin() {
+  if (!guard()) return;
+  if (!authSetPin(server.arg("pin"), server.arg("on") == "1")) return server.send(400, "text/plain", "PIN must be 4 digits");
+  appPinChanged();
+  setCookie();
+  ok();
+}
+
+static String soundJson(int8_t id) { return "{\"id\":" + String(id) + ",\"name\":\"" + jsonEscape(appSoundName(id)) + "\"}"; }
+
+static void handleState() {
+  if (!guard()) return;
+  const Config& c = appConfig();
+  const StationList& st = appStations();
+  String custom = customSoundPath();
+  const AlarmList& al = appAlarms();
+  String json = "{\"alarms\":[";
+  for (int i = 0; i < al.count; i++) {
+    const AlarmEntry& a = al.items[i];
+    if (i) json += ',';
+    json += "{\"h\":" + String(a.hour) + ",\"m\":" + String(a.minute) + ",\"on\":" + (a.on ? "true" : "false") +
+            ",\"days\":" + String(a.days) + ",\"sound\":" + String(a.sound) + "}";
+  }
+  json += "],\"alarmRev\":" + String(alarmsRevision());
+  json += ",\"theme\":" + String(c.theme) + ",\"volume\":" + String(c.volume) + ",\"brightness\":" + String(c.brightness);
+  json += ",\"voice\":\"" + jsonEscape(appVoiceStatus()) + "\",\"voiceSeq\":" + String(voiceSeq);
+  json += ",\"pinOn\":" + String(authEnabled() ? "true" : "false");
+  json += ",\"ringing\":" + String(appRinging() ? "true" : "false");
+  json += ",\"radio\":{\"on\":" + String(appRadioOn() ? "true" : "false") + ",\"index\":" + String(c.radioIndex) + "}";
+  json += ",\"stations\":[";
+  for (int i = 0; i < st.count; i++) {
+    if (i) json += ',';
+    json += "{\"name\":\"" + jsonEscape(st.items[i].name) + "\",\"url\":\"" + jsonEscape(st.items[i].url) + "\"}";
+  }
+  json += "],\"sounds\":[" + soundJson(-1) + "," + soundJson(-2) + "," + soundJson(-3);
+  if (!custom.isEmpty()) json += "," + soundJson(-4);
+  for (int i = 0; i < st.count; i++) json += "," + soundJson(i);
+  json += "],\"custom\":{";
+  if (!custom.isEmpty()) {
+    File f = LittleFS.open(custom, "r");
+    json += "\"path\":\"" + custom.substring(1) + "\",\"size\":" + String(f.size());
+  }
+  server.send(200, "application/json", json + "}}");
+}
+
+static bool validSound(long s) { return s >= -4 && s < appStations().count; }
+
+static bool intArg(const char* name, long lo, long hi, long& v) {
+  if (!server.hasArg(name)) return false;
+  String a = server.arg(name);
+  char* end;
+  v = strtol(a.c_str(), &end, 10);
+  return !a.isEmpty() && *end == 0 && v >= lo && v <= hi;
+}
+
+static bool staleAlarms() {
+  long rev;
+  if (intArg("rev", 0, LONG_MAX, rev) && (uint32_t)rev == alarmsRevision()) return false;
+  server.send(409, "text/plain", "Alarms changed elsewhere, reloading");
+  return true;
+}
+
+static void handleAlarm() {
+  if (!guard() || staleAlarms()) return;
+  long i, h, m, d, s, on;
+  if (!intArg("i", -1, appAlarms().count - 1, i) || !intArg("h", 0, 23, h) || !intArg("m", 0, 59, m) ||
+      !intArg("days", 0, ALL_DAYS, d) || !intArg("on", 0, 1, on) || !intArg("s", -4, 127, s) || !validSound(s))
+    return server.send(400, "text/plain", "Bad alarm");
+  AlarmEntry a;
+  a.hour = h;
+  a.minute = m;
+  a.on = on;
+  a.days = d;
+  a.sound = s;
+  if (!appSaveAlarm(i, a)) return server.send(409, "text/plain", "Max 6 alarms");
+  ok();
+}
+
+static void handleAlarmDel() {
+  if (!guard() || staleAlarms()) return;
+  long i;
+  if (!intArg("i", 0, appAlarms().count - 1, i) || !appDeleteAlarm(i)) return server.send(400, "text/plain", "Bad alarm");
+  ok();
+}
+
+static void handlePreview() {
+  if (!guard()) return;
+  long s = server.arg("s").toInt();
+  if (!validSound(s)) return server.send(400, "text/plain", "Bad sound");
+  appPreview(s);
+  ok();
+}
+
+static void handleLevel(void (*set)(uint8_t), int lo, int hi) {
+  if (!guard()) return;
+  long v = server.arg("v").toInt();
+  if (v < lo || v > hi) return server.send(400, "text/plain", "Out of range");
+  set(v);
+  ok();
+}
+
+static void handleRadio() {
+  if (!guard()) return;
+  String a = server.arg("a");
+  if (a == "play") appRadioPlay(true);
+  else if (a == "stop") appRadioPlay(false);
+  else if (a == "next") appRadioStep(1);
+  else if (a == "prev") appRadioStep(-1);
+  else if (a == "select") {
+    long i;
+    if (!intArg("i", 0, appStations().count - 1, i)) return server.send(400, "text/plain", "Bad station");
+    appRadioSelect(i);
+  } else return server.send(400, "text/plain", "Bad action");
+  ok();
+}
+
+static void handleRing() {
+  if (!guard()) return;
+  appRing(server.arg("a") == "snooze");
+  ok();
+}
+
+static void handleAdd() {
+  if (!guard()) return;
+  String name = server.arg("name"), url = server.arg("url");
+  name.trim();
+  url.trim();
+  bool validUrl = (url.startsWith("http://") || url.startsWith("https://")) && url.length() < STATION_URL_LEN;
+  if (!validUrl) return server.send(400, "text/plain", "URL must start with http:// or https:// and be under 192 chars");
+  if (name.isEmpty()) name = url;
+  if (!appAddStation(name.c_str(), url.c_str())) return server.send(409, "text/plain", "List is full (8)");
+  ok();
+}
+
+static void handleDel() {
+  if (!guard()) return;
+  long i = server.hasArg("i") ? server.arg("i").toInt() : -1;
+  if (i < 0 || i >= appStations().count) return server.send(400, "text/plain", "bad i");
+  appRemoveStation(i);
+  ok();
+}
+
+static void handleSoundDel() {
+  if (!guard()) return;
+  deleteCustomSound();
+  appSoundChanged();
+  ok();
+}
+
+void webBegin() {
+  if (running) return;
+  static bool routed = false;
+  if (!routed) {
+    const char* headers[] = {"Cookie"};
+    server.collectHeaders(headers, 1);
+    server.on("/", HTTP_GET, [] {
+      server.sendHeader("Cache-Control", "no-store");
+      server.send_P(200, "text/html", PAGE);
+    });
+    server.on("/api/pair", HTTP_POST, handlePair);
+    server.on("/api/state", HTTP_GET, handleState);
+    server.on("/api/pin", HTTP_POST, handlePin);
+    server.on("/api/alarm", HTTP_POST, handleAlarm);
+    server.on("/api/alarm/del", HTTP_POST, handleAlarmDel);
+    server.on("/api/preview", HTTP_POST, handlePreview);
+    server.on("/api/volume", HTTP_POST, [] { handleLevel(appSetVolume, 1, VOLUME_MAX); });
+    server.on("/api/theme", HTTP_POST, [] { handleLevel(appSetTheme, 0, THEME_COUNT - 1); });
+    server.on("/api/brightness", HTTP_POST, [] { handleLevel(appSetBrightness, 1, BRIGHTNESS_MAX); });
+    server.on("/api/radio", HTTP_POST, handleRadio);
+    server.on("/api/ring", HTTP_POST, handleRing);
+    server.on("/api/station/add", HTTP_POST, handleAdd);
+    server.on("/api/station/del", HTTP_POST, handleDel);
+    server.on("/api/sound", HTTP_POST, handleUploadDone, [] { handleUploadChunk(CUSTOM_KIND); });
+    server.on("/api/voice/last", HTTP_GET, handleVoiceLast);
+    server.on("/api/voice", HTTP_POST, handleVoiceDone, [] { handleUploadChunk(VOICE_KIND); });
+    server.on("/api/sound/del", HTTP_POST, handleSoundDel);
+    routed = true;
+  }
+  server.begin();
+  running = true;
+}
+
+void webStop() {
+  if (!running) return;
+  server.stop();
+  running = false;
+}
+
+void webLoop() {
+  if (running) server.handleClient();
+}

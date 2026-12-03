@@ -1,0 +1,30 @@
+#pragma once
+
+#include <stdint.h>
+
+#include "stations.hpp"
+#include "store.hpp"
+
+const Config& appConfig();
+const StationList& appStations();
+bool appRadioOn();
+bool appRinging();
+const char* appSoundName(int8_t sound);
+const AlarmList& appAlarms();
+bool appSaveAlarm(int index, const AlarmEntry& a);
+bool appDeleteAlarm(int index);
+void appPreview(int8_t sound);
+void appSetVolume(uint8_t level);
+void appSetBrightness(uint8_t level);
+void appSetTheme(uint8_t theme);
+void appRadioPlay(bool on);
+void appRadioStep(int delta);
+void appRadioSelect(int index);
+void appRing(bool snooze);
+bool appAddStation(const char* name, const char* url);
+void appRemoveStation(int index);
+void appSoundChanged();
+void appPinChanged();
+void appPlayVoice(const char* path);
+const char* appVoiceStatus();
+void appVoiceStatus(const char* status);

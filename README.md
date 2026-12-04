@@ -1,6 +1,53 @@
 # ESP32-S3 TFT clock
 
-WiFi + NTP clock on a MCUFRIEND 2.4" 8-bit parallel TFT shield, driven by an ESP32-S3 N16R8 with LovyanGFX.
+Synthwave alarm clock and internet radio on a MCUFRIEND 2.4" 8-bit parallel TFT shield, driven by an ESP32-S3 N16R8 with LovyanGFX, in a 3D-printed retro TV case.
+
+<img src="docs/photos/assembled-front.jpg" width="320" alt="Clock in its retro TV case">
+
+## Features
+
+**Clock and alarms**
+- WiFi + NTP time, POSIX timezone (`CLOCK_TZ`), date and next alarm on the face
+- Up to 6 alarms, each with its own weekdays (none = once) and sound
+- Gentle wake-up per alarm: 60 s volume fade-in with a sunrise on screen
+- Snooze 9 min or stop, from the clock or the phone
+
+**Sounds and voice**
+- Alarm sounds: Beep, Chime, Rising, an uploaded MP3/WAV, or a radio station
+- Walkie-talkie voice messages from the phone (record or file, up to 30 s)
+
+**Radio and casting**
+- Internet radio with station search and custom stream URLs
+- DLNA/UPnP renderer "Neon Clock" for Android casting apps (BubbleUPnP), switchable
+- Alarm beats everything; voice pauses playback; radio and cast stop each other
+
+**Weather**
+- Open-Meteo current temperature, icon and today's high/low on the date row and web header
+- City search, °C/°F, refresh every 30 min, greyed with its age when stale
+
+**Web control**
+- Phone page on the clock's IP: alarms, radio, voice, settings, with autosave
+- 4-digit PIN pairing (default 0000, can be changed or turned off)
+
+**Themes**
+- Neon Night, Sunset Chrome and Terminal on the clock and the web page; Soft Cards on the web
+- One theme setting shared by every phone and the device
+
+**Settings**
+- Scrolling device Settings: WiFi, address and PIN, volume, brightness, theme, DLNA
+- WiFi setup by scanning a QR code on the clock (soft AP + captive portal); credentials stay in NVS
+
+## Screenshots
+
+Device frames are read back from the panel's RAM (`GET /api/screenshot`); web shots are the real page. Network name, IP, PIN and city are masked.
+
+| Clock | Alarms | Settings | Radio |
+|---|---|---|---|
+| ![Clock face](docs/screenshots/device-clock.png) | ![Alarm list](docs/screenshots/device-alarms.png) | ![Settings](docs/screenshots/device-settings.png) | ![Radio](docs/screenshots/device-radio.png) |
+
+| Web alarms | Web radio | Web settings |
+|---|---|---|
+| <img src="docs/screenshots/web-alarms.png" width="200"> | <img src="docs/screenshots/web-radio.png" width="200"> | <img src="docs/screenshots/web-settings.png" width="200"> |
 
 ## Wiring
 
@@ -17,9 +64,16 @@ WiFi + NTP clock on a MCUFRIEND 2.4" 8-bit parallel TFT shield, driven by an ESP
 
 MAX98357A amp: DIN → GPIO 40, BCLK → GPIO 42, LRC → GPIO 41, VCC → 5V, GND → GND.
 
+The bus runs at 8 MHz; keep the jumpers short (see [docs/notes/display.md](docs/notes/display.md)). The case is in [enclosure/](enclosure/) with print and assembly notes in [docs/notes/enclosure.md](docs/notes/enclosure.md).
+
 ## Setup
 
-Flash, then scan the QR code on the clock with your phone, pick your network and enter its password. Gear (top-right) opens Settings: WiFi, volume, brightness. Bell (top-left) lists up to 6 alarms, each with its own weekdays (none = once) and sound (Beep, Chime, Rising, your uploaded MP3/WAV, or a station); when it rings, Zz snoozes 9 min and ✕ stops. Radio (top-center) plays internet radio. Your phone can control everything (alarm, sounds, radio, volume, brightness, stations, custom sound): open the IP shown in Settings and enter the PIN shown next to it (default 0000; change it or turn it off on the page). The bottom-left button in Settings resets the PIN to 0000. "Voice message" on the page sends a short recording (M4A/MP3/WAV, ≤30 s) that the clock plays right away. Android casting apps (e.g. BubbleUPnP) see the clock as a DLNA speaker named "Neon Clock" on the same WiFi. Timezone is `CLOCK_TZ` in `include/config.h` (POSIX TZ string, default US Eastern).
+1. Flash (below). The clock shows a QR code: scan it with your phone, pick your network and enter its password.
+2. Gear (top-right) opens Settings; bell (top-left) lists alarms; radio (top-centre) plays stations.
+3. On your phone, open the address shown in Settings and enter the PIN shown next to it (default 0000). The PIN reset button in Settings sets it back to 0000.
+4. In the web Settings tab, search your city for weather and pick a theme.
+
+Timezone is `CLOCK_TZ` in `include/config.h` (POSIX TZ string, default US Eastern). Anyone on the same WiFi can cast to the DLNA renderer, as with any network speaker; turn it off in Settings if you don't want that.
 
 ## Flash
 
@@ -29,3 +83,11 @@ Flash, then scan the QR code on the clock with your phone, pick your network and
 ```
 
 The serial monitor prints the controller ID on boot; see [docs/notes/display.md](docs/notes/display.md).
+
+## Gallery
+
+| | | |
+|---|---|---|
+| <img src="docs/photos/assembled-front.jpg" width="240" alt="Assembled, clock face"> | <img src="docs/photos/case-front-off.jpg" width="240" alt="Case front, screen off"> | <img src="docs/photos/case-back.jpg" width="240" alt="Case back with USB-C"> |
+| <img src="docs/photos/inside.jpg" width="240" alt="Inside the case"> | <img src="docs/photos/tft-shield.jpg" width="240" alt="MCUFRIEND 2.4 inch TFT shield"> | <img src="docs/photos/esp32-s3.jpg" width="240" alt="ESP32-S3 N16R8 devkit"> |
+| <img src="docs/photos/max98357a-amp.jpg" width="240" alt="MAX98357A I2S amp"> | [Radio demo (12 s video)](docs/photos/clock-radio-demo.mp4) | |

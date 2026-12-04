@@ -45,7 +45,7 @@ static bool voiceResumeRadio;
 static bool castOn, castPaused, castHeard, voiceResumeCast;
 static uint32_t castStart, castLastHeard;
 static String castUrl, castTitle;
-static const uint32_t CAST_START_MS = 15000, CAST_END_MS = 1500, CAST_MIDFILE_MS = 8000;
+static const uint32_t CAST_START_MS = 15000, CAST_END_MS = 1500, CAST_MIDFILE_MS = 8000, CAST_LIVE_MS = 10000;
 static const uint32_t VOICE_MAX_MS = 35000;
 static const int8_t SOUND_BEEP = -1, SOUND_CHIME = -2, SOUND_RISING = -3, SOUND_CUSTOM = -4;
 static const uint32_t PREVIEW_MS = 8000;
@@ -737,7 +737,7 @@ void loop() {
     }
     uint32_t pos, dur;
     audioPosition(pos, dur);
-    uint32_t endGrace = dur > 0 && pos + 1 < dur ? CAST_MIDFILE_MS : CAST_END_MS;
+    uint32_t endGrace = dur == 0 ? CAST_LIVE_MS : pos + 1 < dur ? CAST_MIDFILE_MS : CAST_END_MS;
     if ((castHeard && ms - castLastHeard > endGrace) || (!castHeard && ms - castStart > CAST_START_MS)) {
       Serial.printf("cast %s\n", castHeard ? "ended" : "failed to start");
       dropCast();

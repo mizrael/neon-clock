@@ -8,7 +8,19 @@
 #include "dlna.hpp"
 #include "sounds.hpp"
 
-static WebServer server(80);
+class ClockServer : public WebServer {
+ public:
+  using WebServer::WebServer;
+  void pump() {
+    if (_currentStatus == HC_WAIT_READ && !_currentClient.available() && millis() - _statusChange > 1000) {
+      _currentClient.stop();
+      _currentStatus = HC_NONE;
+    }
+    handleClient();
+  }
+};
+
+static ClockServer server(80);
 static bool running;
 
 static const char PAGE[] PROGMEM = R"HTML(<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=theme-color content="#0d0221"><title>Clock</title>
@@ -80,9 +92,9 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 <div class=tab id=t-voice><button class=mic id=talk data-i=mic></button><p id=vs></p><label class=fb><i data-i=upload></i>File<input type=file id=vf accept="audio/*" capture></label></div>
 <div class=tab id=t-settings><div class=card><div class=sl><i data-i=vol></i><input type=range id=vol min=1 max=10><b id=volv></b></div><div class=sl><i data-i=sun></i><input type=range id=bri min=1 max=5><b id=briv></b></div></div>
 <div class=card><div class=row><i data-i=note style="color:#ff2a6d"></i><span class="grow cap" id=cs></span><label class=ib><i data-i=upload></i><input type=file id=f accept=".mp3,.wav,audio/mpeg,audio/wav" hidden></label><button class="ib dim" id=csd data-i=trash></button></div></div>
-<div class=card><form id=nf class=row><i data-i=lock style="color:#ff2a6d"></i><input id=np class=in inputmode=numeric maxlength=4 placeholder="New PIN" autocomplete=off><label class=sw><input type=checkbox id=pon></label><button class=ib data-i=check></button></form></div>
+<div class=card><form id=nf class=row><i data-i=lock style="color:#ff2a6d"></i><input id=np class=in inputmode=numeric maxlength=4 placeholder="New PIN" autocomplete=off><label class=sw><input type=checkbox id=pon></label><button class=ib data-i=check></button></form><div class=row><i data-i=cast style="color:#ff2a6d"></i><span class=grow></span><label class=sw><input type=checkbox id=dln></label></div></div>
 <div class=card><div class=sws id=sws><button data-t=0 style="background:linear-gradient(#0d0221 45%,#ff2a6d 46% 60%,#05d9e8 61%)"></button><button data-t=1 style="background:linear-gradient(#7a1f6e,#ff6b3d,#ffd23f)"></button><button data-t=2 style="background:repeating-linear-gradient(0deg,#000 0 3px,#ffb000 3px 4px)"></button><button data-t=3 style="background:linear-gradient(135deg,#f4f1ee 50%,#c8102e 50%)"></button></div></div>
-<p class=ver>v15</p></div></main></div>
+<p class=ver>v16</p></div></main></div>
 <script>
 const IC={bell:'M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11a6 6 0 0 0-5-5.9V4a1 1 0 0 0-2 0v1.1A6 6 0 0 0 6 11v5l-2 2v1h16v-1z',
 radio:'M3 8l14-5 .7 1.9L8.6 8H21v13H3zm5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm6-5h5v-2h-5zm0 4h5v-2h-5z',
@@ -92,7 +104,7 @@ play:'M7 4v16l13-8z',stop:'M6 6h12v12H6z',prev:'M6 5h2v14H6zm3 7 10 7V5z',next:'
 trash:'M9 3h6l1 2h4v2H4V5h4zm-3 6h12l-1 12H7z',vol:'M4 9h4l5-4v14l-5-4H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z',
 sun:'M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM11 1h2v4h-2zm0 18h2v4h-2zM1 11h4v2H1zm18 0h4v2h-4z',lock:'M6 10V8a6 6 0 0 1 12 0v2h1v12H5V10zm2 0h8V8a4 4 0 0 0-8 0z',
 note:'M9 3v12.3A4 4 0 1 0 11 19V8h8V3z',upload:'M11 16V7.8L7.4 11.4 6 10l6-6 6 6-1.4 1.4L13 7.8V16zM5 18h14v2H5z',
-search:'M10 3a7 7 0 0 1 5.6 11.2l5.6 5.6-1.4 1.4-5.6-5.6A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z',check:'M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z'};
+search:'M10 3a7 7 0 0 1 5.6 11.2l5.6 5.6-1.4 1.4-5.6-5.6A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z',cast:'M21 3H3a2 2 0 0 0-2 2v3h2V5h18v14h-7v2h7a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zM1 18v3h3a3 3 0 0 0-3-3zm0-4v2a5 5 0 0 1 5 5h2a7 7 0 0 0-7-7zm0-4v2a9 9 0 0 1 9 9h2A11 11 0 0 0 1 10z',check:'M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z'};
 const svg=k=>'<svg viewBox="0 0 24 24"><path d="'+IC[k]+'"/></svg>';const icons=r=>r.querySelectorAll('[data-i]').forEach(e=>e.insertAdjacentHTML('afterbegin',svg(e.dataset.i)));icons(document);
 const $=id=>document.getElementById(id);let S,editing=0,editingPin=0;
 function tab(){const t=(location.hash||localStorage.tab||'#alarms').slice(1);localStorage.tab='#'+t;
@@ -119,7 +131,7 @@ const busy=S.radio.on||cast;$('pp').innerHTML=svg(busy?'stop':'play');$('pp').on
 for(const[k,v]of[['vol',S.volume],['bri',S.brightness]])if(document.activeElement!=$(k)){$(k).value=v;$(k+'v').textContent=v;fill($(k))}
 $('list').replaceChildren(...S.stations.map((s,i)=>{const cur=i==S.radio.index,on=cur&&S.radio.on,r=li(s.name,'','trash',()=>confirm('Remove '+s.name+'?')&&post('station/del',{i}),cur?'cur':''),b=document.createElement('button');
 b.className='ib';b.innerHTML=svg(on?'stop':'play');b.onclick=()=>post('radio',on?{a:'stop'}:{a:'select',i});r.prepend(b);return r}));
-if(!editingPin)$('pon').checked=S.pinOn;$('cs').textContent=S.custom.size?S.custom.path+' \u00b7 '+Math.round(S.custom.size/1024)+' KB':'\u2014';$('csd').style.visibility=S.custom.size?'visible':'hidden'}
+if(!editingPin)$('pon').checked=S.pinOn;$('dln').checked=S.dlna;$('cs').textContent=S.custom.size?S.custom.path+' \u00b7 '+Math.round(S.custom.size/1024)+' KB':'\u2014';$('csd').style.visibility=S.custom.size?'visible':'hidden'}
 for(const k of['vol','bri']){$(k).oninput=e=>{$(k+'v').textContent=e.target.value;fill(e.target)};$(k).onchange=e=>post(k=='vol'?'volume':'brightness',{v:e.target.value})}
 function setTheme(t){localStorage.th=t;document.documentElement.className='th'+t;document.querySelectorAll('#sws button').forEach(b=>b.classList.toggle('act',b.dataset.t==t))}
 document.querySelectorAll('#sws button').forEach(b=>b.onclick=()=>{setTheme(b.dataset.t);post('theme',{v:b.dataset.t})});
@@ -143,7 +155,7 @@ q('t').onchange=()=>{clearTimeout(timer);timer=setTimeout(save,500)};q('o').onch
 q('p').onclick=()=>post('preview',{s:q('s').value});
 q('dl').onclick=()=>{if(confirm('Delete this alarm?')){editing=0;post('alarm/del',{i,rev:S.alarmRev})}};return d}
 $('addA').onclick=()=>{editing=0;post('alarm',{i:-1,rev:S.alarmRev,h:7,m:0,on:0,days:31,s:-1})};
-$('pon').oninput=()=>editingPin=1;
+$('pon').oninput=()=>editingPin=1;$('dln').onchange=e=>post('dlna',{v:e.target.checked?1:0});
 $('nf').onsubmit=e=>{e.preventDefault();editingPin=0;const p=$('np').value||(S.pinOn?'':'0000');if(!/^\d{4}$/.test(p))return alert('PIN must be 4 digits');
 post('pin',{pin:p,on:$('pon').checked?1:0});$('np').value=''};
 $('pb').onclick=async()=>{const r=await fetch('/api/pair',{method:'POST',body:new URLSearchParams({pin:$('pin').value})});
@@ -404,7 +416,7 @@ static void handleState() {
   json += "],\"alarmRev\":" + String(alarmsRevision());
   json += ",\"theme\":" + String(c.theme) + ",\"volume\":" + String(c.volume) + ",\"brightness\":" + String(c.brightness);
   json += ",\"voice\":\"" + jsonEscape(appVoiceStatus()) + "\",\"voiceSeq\":" + String(voiceSeq);
-  json += ",\"pinOn\":" + String(authEnabled() ? "true" : "false");
+  json += ",\"pinOn\":" + String(authEnabled() ? "true" : "false") + ",\"dlna\":" + String(c.dlna ? "true" : "false");
   json += ",\"ringing\":" + String(appRinging() ? "true" : "false");
   json += ",\"radio\":{\"on\":" + String(appRadioOn() ? "true" : "false") + ",\"index\":" + String(c.radioIndex) + "}";
   json += ",\"cast\":{\"state\":" + String((int)appCastState()) + ",\"title\":\"" + jsonEscape(appCastTitle()) + "\"}";
@@ -480,6 +492,14 @@ static void handleLevel(void (*set)(uint8_t), int lo, int hi) {
   ok();
 }
 
+static void handleDlna() {
+  if (!guard()) return;
+  String v = server.arg("v");
+  if (v != "0" && v != "1") return server.send(400, "text/plain", "v must be 0 or 1");
+  appSetDlna(v == "1");
+  ok();
+}
+
 static void handleRadio() {
   if (!guard()) return;
   String a = server.arg("a");
@@ -546,6 +566,7 @@ void webBegin() {
     server.on("/api/alarm/del", HTTP_POST, handleAlarmDel);
     server.on("/api/preview", HTTP_POST, handlePreview);
     server.on("/api/volume", HTTP_POST, [] { handleLevel(appSetVolume, 1, VOLUME_MAX); });
+    server.on("/api/dlna", HTTP_POST, handleDlna);
     server.on("/api/theme", HTTP_POST, [] { handleLevel(appSetTheme, 0, THEME_COUNT - 1); });
     server.on("/api/brightness", HTTP_POST, [] { handleLevel(appSetBrightness, 1, BRIGHTNESS_MAX); });
     server.on("/api/radio", HTTP_POST, handleRadio);
@@ -560,7 +581,7 @@ void webBegin() {
   }
   server.begin();
   running = true;
-  dlnaBegin();
+  if (appConfig().dlna) dlnaBegin();
 }
 
 void webStop() {
@@ -572,6 +593,6 @@ void webStop() {
 
 void webLoop() {
   if (!running) return;
-  server.handleClient();
+  server.pump();
   dlnaLoop();
 }

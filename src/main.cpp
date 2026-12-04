@@ -10,6 +10,7 @@
 #include "auth.hpp"
 #include "config.h"
 #include "display.hpp"
+#include "dlna.hpp"
 #include "sounds.hpp"
 #include "stations.hpp"
 #include "store.hpp"
@@ -769,7 +770,11 @@ void loop() {
     pinFlashUntil = 0;
     if (screen == Screen::Settings) showSettings();
   }
-  delay(50);
+  uint32_t until = millis() + 50;
+  do {
+    webLoop();
+    delay(2);
+  } while ((int32_t)(until - millis()) > 0);
 }
 
 static void refreshScreen() {
@@ -896,6 +901,14 @@ void appSetTheme(uint8_t theme) {
   saveConfig(cfg);
   ui::themeIndex() = theme;
   refreshScreen();
+}
+
+void appSetDlna(bool on) {
+  cfg.dlna = on;
+  saveConfig(cfg);
+  if (on) return dlnaBegin();
+  appCastStop();
+  dlnaStop();
 }
 
 void appRadioSelect(int index) {

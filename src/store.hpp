@@ -11,6 +11,7 @@ struct Config {
   int8_t alarmSound = -1;
   uint8_t radioIndex = 0;
   uint8_t theme = 0;
+  bool dlna = true;
 };
 
 static const uint8_t VOLUME_MAX = 10;

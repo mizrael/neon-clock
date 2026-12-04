@@ -5,11 +5,12 @@
 
 #include "app.hpp"
 #include "audio.hpp"
+#include "icon.hpp"
 
 static const char* NAME = "Neon Clock";
 static const IPAddress SSDP_ADDR(239, 255, 255, 250);
 static const uint16_t SSDP_PORT = 1900;
-static const uint32_t NOTIFY_MS = 60000;
+static const uint32_t NOTIFY_MS = 30000;
 static const char* AVT = "urn:schemas-upnp-org:service:AVTransport:1";
 static const char* RC = "urn:schemas-upnp-org:service:RenderingControl:1";
 static const char* CM = "urn:schemas-upnp-org:service:ConnectionManager:1";
@@ -64,9 +65,9 @@ static String hms(uint32_t s) {
   return b;
 }
 
-static void ssdpSend(const IPAddress& ip, uint16_t port, const String& st, bool notify) {
+static void ssdpSend(const IPAddress& ip, uint16_t port, const String& st, const char* nts) {
   String usn = st == uuid ? uuid : uuid + "::" + st;
-  String msg = notify ? "NOTIFY * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nNT: " + st + "\r\nNTS: ssdp:alive\r\n"
+  String msg = nts ? "NOTIFY * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nNT: " + st + "\r\nNTS: " + nts + "\r\n"
                       : "HTTP/1.1 200 OK\r\nEXT:\r\nST: " + st + "\r\n";
   msg += "CACHE-CONTROL: max-age=1800\r\nLOCATION: " + location() + "\r\nSERVER: Arduino/1.0 UPnP/1.0 NeonClock/1.0\r\nUSN: " +
          usn + "\r\n\r\n";
@@ -75,9 +76,9 @@ static void ssdpSend(const IPAddress& ip, uint16_t port, const String& st, bool 
   udp.endPacket();
 }
 
-static void notifyAll() {
+static void notifyAll(const char* nts) {
   for (const String& st : {String("upnp:rootdevice"), uuid, String(DEVICE), String(AVT), String(RC), String(CM)})
-    ssdpSend(SSDP_ADDR, SSDP_PORT, st, true);
+    ssdpSend(SSDP_ADDR, SSDP_PORT, st, nts);
 }
 
 static String service(const char* type, const char* id, const char* name) {
@@ -90,7 +91,9 @@ static void sendDesc() {
   String x = String("<?xml version=\"1.0\"?><root xmlns=\"urn:schemas-upnp-org:device-1-0\"><specVersion><major>1</major><minor>0</minor></specVersion><device><deviceType>") +
              DEVICE + "</deviceType><friendlyName>" + NAME +
              "</friendlyName><manufacturer>DIY</manufacturer><modelName>Neon Clock</modelName><modelNumber>1</modelNumber><UDN>" + uuid +
-             "</UDN><serviceList>" + service(AVT, "AVTransport", "avt") + service(RC, "RenderingControl", "rc") +
+             "</UDN><dlna:X_DLNADOC xmlns:dlna=\"urn:schemas-dlna-org:device-1-0\">DMR-1.50</dlna:X_DLNADOC><presentationURL>http://" +
+             WiFi.localIP().toString() + "/</presentationURL><iconList><icon><mimetype>image/png</mimetype><width>48</width><height>48</height>"
+             "<depth>8</depth><url>/dlna/icon.png</url></icon></iconList><serviceList>" + service(AVT, "AVTransport", "avt") + service(RC, "RenderingControl", "rc") +
              service(CM, "ConnectionManager", "cm") + "</serviceList></device></root>";
   web->send(200, "text/xml; charset=\"utf-8\"", x);
 }
@@ -215,10 +218,18 @@ static void handleCm() {
   fault(401, "Invalid Action");
 }
 
+static void on(WebServer& server, const char* path, HTTPMethod method, std::function<void()> fn) {
+  server.on(path, method, [fn] {
+    if (!running) return web->send(404, "text/plain", "Not found");
+    fn();
+  });
+}
+
 void dlnaRoutes(WebServer& server) {
   web = &server;
-  server.on("/dlna/desc.xml", HTTP_GET, sendDesc);
-  server.on("/dlna/avt.xml", HTTP_GET, [] {
+  on(server, "/dlna/desc.xml", HTTP_GET, sendDesc);
+  on(server, "/dlna/icon.png", HTTP_GET, [] { web->send_P(200, "image/png", (const char*)ICON_PNG, sizeof ICON_PNG); });
+  on(server, "/dlna/avt.xml", HTTP_GET, [] {
     sendScpd({action("SetAVTransportURI", {"InstanceID", "CurrentURI", "CurrentURIMetaData"}, {}), action("Play", {"InstanceID", "Speed"}, {}),
               action("Pause", {"InstanceID"}, {}), action("Stop", {"InstanceID"}, {}),
               action("GetTransportInfo", {"InstanceID"}, {"CurrentTransportState", "CurrentTransportStatus", "CurrentSpeed"}),
@@ -230,19 +241,19 @@ void dlnaRoutes(WebServer& server) {
               "TrackDuration", "TrackMetaData", "TrackURI", "RelTime", "AbsTime", "RelCount", "AbsCount", "NrTracks", "MediaDuration", "NextURI",
               "NextURIMetaData", "PlayMedium", "RecordMedium", "WriteStatus", "PlayMode", "RecQualityMode", "Actions"});
   });
-  server.on("/dlna/rc.xml", HTTP_GET, [] {
+  on(server, "/dlna/rc.xml", HTTP_GET, [] {
     sendScpd({action("GetVolume", {"InstanceID", "Channel"}, {"CurrentVolume"}), action("SetVolume", {"InstanceID", "Channel", "DesiredVolume"}, {}),
               action("GetMute", {"InstanceID", "Channel"}, {"CurrentMute"}), action("SetMute", {"InstanceID", "Channel", "DesiredMute"}, {})},
              {"InstanceID", "Channel", "CurrentVolume", "DesiredVolume", "CurrentMute", "DesiredMute"});
   });
-  server.on("/dlna/cm.xml", HTTP_GET, [] {
+  on(server, "/dlna/cm.xml", HTTP_GET, [] {
     sendScpd({action("GetProtocolInfo", {}, {"Source", "Sink"}), action("GetCurrentConnectionIDs", {}, {"ConnectionIDs"}),
               action("GetCurrentConnectionInfo", {"ConnectionID"}, {"RcsID", "AVTransportID", "ProtocolInfo", "PeerConnectionManager", "PeerConnectionID", "Direction", "Status"})},
              {"Source", "Sink", "ConnectionIDs", "ConnectionID", "RcsID", "AVTransportID", "ProtocolInfo", "PeerConnectionManager", "PeerConnectionID", "Direction", "Status"});
   });
-  server.on("/dlna/avt", HTTP_POST, handleAvt);
-  server.on("/dlna/rc", HTTP_POST, handleRc);
-  server.on("/dlna/cm", HTTP_POST, handleCm);
+  on(server, "/dlna/avt", HTTP_POST, handleAvt);
+  on(server, "/dlna/rc", HTTP_POST, handleRc);
+  on(server, "/dlna/cm", HTTP_POST, handleCm);
 }
 
 void dlnaBegin() {
@@ -253,12 +264,14 @@ void dlnaBegin() {
   snprintf(id, sizeof id, "uuid:4e656f6e-436c-6f63-6b00-%02x%02x%02x%02x%02x%02x", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
   uuid = id;
   running = udp.beginMulticast(SSDP_ADDR, SSDP_PORT);
-  lastNotify = millis() - NOTIFY_MS;
+  if (running) notifyAll("ssdp:alive");
+  lastNotify = millis() - NOTIFY_MS + 3000;
   Serial.printf("DLNA %s as \"%s\"\n", running ? "started" : "failed", NAME);
 }
 
 void dlnaStop() {
   if (!running) return;
+  notifyAll("ssdp:byebye");
   udp.stop();
   running = false;
 }
@@ -267,7 +280,7 @@ void dlnaLoop() {
   if (!running) return;
   if (millis() - lastNotify >= NOTIFY_MS) {
     lastNotify = millis();
-    notifyAll();
+    notifyAll("ssdp:alive");
   }
   int n = udp.parsePacket();
   if (n <= 0) return;
@@ -284,8 +297,8 @@ void dlnaLoop() {
   IPAddress ip = udp.remoteIP();
   uint16_t port = udp.remotePort();
   if (st == "ssdp:all") {
-    for (const String& s : {String("upnp:rootdevice"), uuid, String(DEVICE), String(AVT), String(RC), String(CM)}) ssdpSend(ip, port, s, false);
+    for (const String& s : {String("upnp:rootdevice"), uuid, String(DEVICE), String(AVT), String(RC), String(CM)}) ssdpSend(ip, port, s, nullptr);
   } else if (st == "upnp:rootdevice" || st == uuid || st == DEVICE || st == AVT || st == RC || st == CM) {
-    ssdpSend(ip, port, st, false);
+    ssdpSend(ip, port, st, nullptr);
   }
 }

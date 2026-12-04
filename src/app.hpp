@@ -17,6 +17,7 @@ void appPreview(int8_t sound);
 void appSetVolume(uint8_t level);
 void appSetBrightness(uint8_t level);
 void appSetTheme(uint8_t theme);
+void appSetDlna(bool on);
 void appRadioPlay(bool on);
 void appRadioStep(int delta);
 void appRadioSelect(int index);

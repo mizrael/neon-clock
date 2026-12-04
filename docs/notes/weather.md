@@ -8,3 +8,4 @@
 - Data older than 1 h shows greyed with its age in hours.
 - `/api/state` reports free internal heap (`heap`, `heapMin`) to check TLS headroom without serial.
 - The fetch runs in its own function so the TLS client is destroyed before `vTaskDelete`; deleting the task inside that scope leaked about 45 KB of internal heap per fetch (mbedTLS allocates internally in this core).
+- On the clock face the weather shares the date row inside the face sprite: date left (year dropped while weather is shown, so the row fits 320 px), icon + temp + high/low right-aligned. New data or a units/place change forces the next face redraw.

@@ -230,23 +230,25 @@ static void drawNextAlarm(time_t now) {
 
 static int toUnit(float c) { return lroundf(cfg.fahrenheit ? c * 9 / 5 + 32 : c); }
 
-static void drawWeather() {
-  ui::clearRect(lcd, 190, 0, 72, 56);
+static void drawWeather(int y) {
   const Weather& w = weatherNow();
-  if (!w.valid) return;
   uint32_t age = (millis() - w.at) / 1000;
   bool stale = age > 3600;
-  ui::weatherIcon(lcd, 204, 20, w.code, w.day, stale);
-  char buf[16];
-  snprintf(buf, sizeof buf, "%d", toUnit(w.temp));
-  lcd.setFont(&fonts::FreeSansBold12pt7b);
-  lcd.setTextDatum(middle_left);
-  lcd.setTextColor(ui::dim(stale ? TFT_DARKGREY : ui::theme().text));
-  lcd.drawString(buf, 222, 20);
-  lcd.drawCircle(225 + lcd.textWidth(buf), 12, 2, ui::dim(stale ? TFT_DARKGREY : ui::theme().text));
-  if (stale) snprintf(buf, sizeof buf, "%luh old", (unsigned long)(age / 3600));
-  else snprintf(buf, sizeof buf, "%d/%d", toUnit(w.hi), toUnit(w.lo));
-  ui::smallLabel(lcd, buf, 226, 44, middle_center, stale ? TFT_DARKGREY : ui::theme().accent);
+  uint16_t text = stale ? TFT_DARKGREY : ui::theme().text;
+  char hl[16], temp[8];
+  if (stale) snprintf(hl, sizeof hl, "%luh old", (unsigned long)(age / 3600));
+  else snprintf(hl, sizeof hl, "%d/%d", toUnit(w.hi), toUnit(w.lo));
+  snprintf(temp, sizeof temp, "%d", toUnit(w.temp));
+  face.setFont(&fonts::Font2);
+  int x = 312 - face.textWidth(hl);
+  ui::smallLabel(face, hl, x, y, middle_left, stale ? TFT_DARKGREY : ui::theme().accent);
+  face.setFont(&fonts::FreeSansBold12pt7b);
+  int tx = x - 10 - face.textWidth(temp);
+  face.setTextDatum(middle_left);
+  face.setTextColor(ui::dim(text));
+  face.drawString(temp, tx, y);
+  face.drawCircle(tx + face.textWidth(temp) + 3, y - 8, 2, ui::dim(text));
+  ui::weatherIcon(face, tx - 16, y, w.code, w.day, stale);
 }
 
 static void showClock() {
@@ -257,7 +259,6 @@ static void showClock() {
   bellBtn().draw(lcd);
   radioBtn().draw(lcd);
   gearBtn.draw(lcd);
-  drawWeather();
   lastNextMinute = -1;
 }
 
@@ -701,10 +702,17 @@ static void drawClock(const struct tm& now) {
   face.drawString(buf, cx, 44);
   if (th.chrome) chromeDigits(face, cx - face.textWidth(buf) / 2, 20, face.textWidth(buf), 48, core);
 
-  strftime(buf, sizeof buf, "%a %d %b %Y", &now);
+  bool wx = weatherNow().valid;
+  strftime(buf, sizeof buf, wx ? "%a %d %b" : "%a %d %b %Y", &now);
   face.setFont(&fonts::FreeSans12pt7b);
   face.setTextColor(ui::dim(th.text));
-  face.drawString(buf, cx, 114);
+  if (wx) {
+    face.setTextDatum(middle_left);
+    face.drawString(buf, 8, 114);
+    drawWeather(114);
+  } else {
+    face.drawString(buf, cx, 114);
+  }
   if (th.amber) {
     for (int y = 0; y < face.height(); y += 3) face.drawFastHLine(0, y, face.width(), TFT_BLACK);
     ui::stripe(face, 1);
@@ -721,7 +729,6 @@ static void tickClock(time_t t) {
   if (now.tm_min != lastNextMinute) {
     lastNextMinute = now.tm_min;
     drawNextAlarm(t);
-    drawWeather();
   }
 }
 
@@ -966,7 +973,7 @@ void loop() {
     if (screen == Screen::Settings) showSettings();
   }
   weatherLoop(screen != Screen::Ringing);
-  if (weatherTake() && screen == Screen::Clock) drawWeather();
+  if (weatherTake()) lastDrawn = 0;
   uint32_t until = millis() + 50;
   do {
     webLoop();
@@ -1106,13 +1113,13 @@ void appSetPlace(float lat, float lon, const char* name) {
   strlcpy(cfg.place, name, sizeof cfg.place);
   saveConfig(cfg);
   weatherRefresh();
-  if (screen == Screen::Clock) drawWeather();
+  lastDrawn = 0;
 }
 
 void appSetUnits(uint8_t fahrenheit) {
   cfg.fahrenheit = fahrenheit;
   saveConfig(cfg);
-  if (screen == Screen::Clock) drawWeather();
+  lastDrawn = 0;
 }
 
 void appSetDlna(bool on) {

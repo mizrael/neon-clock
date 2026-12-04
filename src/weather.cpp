@@ -78,14 +78,20 @@ static bool parse(const String& b, Weather& w) {
   return true;
 }
 
-static void task(void*) {
+static bool fetch() {
   WiFiClientSecure client;
   client.setCACert(ROOTS);
+  client.setHandshakeTimeout(10);
   HTTPClient http;
+  http.setConnectTimeout(8000);
   http.setTimeout(8000);
-  bool ok = false;
-  if (http.begin(client, url) && http.GET() == 200) ok = parse(http.getString(), next);
+  bool ok = http.begin(client, url) && http.GET() == 200 && parse(http.getString(), next);
   http.end();
+  return ok;
+}
+
+static void task(void*) {
+  bool ok = fetch();
   if (ok) {
     next.valid = true;
     next.at = millis();

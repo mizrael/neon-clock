@@ -7,3 +7,4 @@
 - Temps are stored in °C and converted for display; `Config.fahrenheit` defaults off.
 - Data older than 1 h shows greyed with its age in hours.
 - `/api/state` reports free internal heap (`heap`, `heapMin`) to check TLS headroom without serial.
+- The fetch runs in its own function so the TLS client is destroyed before `vTaskDelete`; deleting the task inside that scope leaked about 45 KB of internal heap per fetch (mbedTLS allocates internally in this core).

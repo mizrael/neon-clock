@@ -12,4 +12,5 @@
 - [cast](cast.md): DLNA renderer, protocol scope, priority, AirPlay decision
 - [weather](weather.md): Open-Meteo fetch, TLS roots, schedule, location and units
 - [ota](ota.md): over-the-air updates, rollback, upload script
+- [mcp](mcp.md): MCP server for AI agents, auth, tools
 - [enclosure](enclosure.md): retro TV case model, print settings, assembly, TFT mount, print feedback

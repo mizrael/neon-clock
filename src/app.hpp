@@ -18,6 +18,8 @@ void appSetVolume(uint8_t level);
 void appSetBrightness(uint8_t level);
 void appSetTheme(uint8_t theme);
 void appSetDlna(bool on);
+bool appShowScreen(const String& name);
+void appReadRows(int y, int h, uint16_t* rgb565);
 void appSetPlace(float lat, float lon, const char* name);
 void appSetUnits(uint8_t fahrenheit);
 void appRadioPlay(bool on);

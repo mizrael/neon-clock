@@ -540,6 +540,51 @@ static void handlePlace() {
   ok();
 }
 
+static void handleScreen() {
+  if (!guard()) return;
+  if (!appShowScreen(server.arg("s"))) return server.send(400, "text/plain", "s must be clock, alarms, settings or radio");
+  ok();
+}
+
+static void handleScreenshot() {
+  if (!guard()) return;
+  const int W = 320, H = 240, ROWS = 8, ROW_BYTES = W * 3;
+  const uint32_t size = 54 + ROW_BYTES * H;
+  uint8_t head[54] = {'B', 'M'};
+  auto put = [&](int at, uint32_t v) { memcpy(head + at, &v, 4); };
+  put(2, size);
+  put(10, 54);
+  put(14, 40);
+  put(18, W);
+  put(22, (uint32_t)-H);
+  head[26] = 1;
+  head[28] = 24;
+  put(34, ROW_BYTES * H);
+  uint16_t* px = (uint16_t*)ps_malloc(W * ROWS * 2);
+  uint8_t* out = (uint8_t*)ps_malloc(ROW_BYTES * ROWS);
+  if (!px || !out) {
+    free(px);
+    free(out);
+    return server.send(503, "text/plain", "No memory");
+  }
+  server.setContentLength(size);
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "image/bmp", "");
+  server.sendContent((const char*)head, sizeof head);
+  for (int y = 0; y < H; y += ROWS) {
+    appReadRows(y, ROWS, px);
+    for (int i = 0; i < W * ROWS; i++) {
+      uint16_t c = px[i];
+      out[i * 3] = (c & 0x1F) * 255 / 31;
+      out[i * 3 + 1] = ((c >> 5) & 0x3F) * 255 / 63;
+      out[i * 3 + 2] = (c >> 11) * 255 / 31;
+    }
+    server.sendContent((const char*)out, ROW_BYTES * ROWS);
+  }
+  free(px);
+  free(out);
+}
+
 static void handleDlna() {
   if (!guard()) return;
   String v = server.arg("v");
@@ -616,6 +661,8 @@ void webBegin() {
     server.on("/api/volume", HTTP_POST, [] { handleLevel(appSetVolume, 1, VOLUME_MAX); });
     server.on("/api/dlna", HTTP_POST, handleDlna);
     server.on("/api/place", HTTP_POST, handlePlace);
+    server.on("/api/screen", HTTP_POST, handleScreen);
+    server.on("/api/screenshot", HTTP_GET, handleScreenshot);
     server.on("/api/units", HTTP_POST, [] { handleLevel(appSetUnits, 0, 1); });
     server.on("/api/theme", HTTP_POST, [] { handleLevel(appSetTheme, 0, THEME_COUNT - 1); });
     server.on("/api/brightness", HTTP_POST, [] { handleLevel(appSetBrightness, 1, BRIGHTNESS_MAX); });

@@ -1122,6 +1122,18 @@ void appSetUnits(uint8_t fahrenheit) {
   lastDrawn = 0;
 }
 
+bool appShowScreen(const String& name) {
+  if (screen == Screen::Ringing) return false;
+  if (name == "clock") showClock();
+  else if (name == "alarms") showAlarmList();
+  else if (name == "settings") openSettings();
+  else if (name == "radio") showRadio();
+  else return false;
+  return true;
+}
+
+void appReadRows(int y, int h, uint16_t* rgb565) { lcd.readRect(0, y, lcd.width(), h, (lgfx::rgb565_t*)rgb565); }
+
 void appSetDlna(bool on) {
   cfg.dlna = on;
   saveConfig(cfg);

@@ -37,6 +37,7 @@ Synthwave alarm clock and internet radio on a MCUFRIEND 2.4" 8-bit parallel TFT 
 **Settings**
 - Scrolling device Settings: WiFi, address and PIN, volume, brightness, theme, DLNA
 - WiFi setup by scanning a QR code on the clock (soft AP + captive portal); credentials stay in NVS
+- Over-the-air updates with automatic rollback of a bad build
 
 ## Screenshots
 
@@ -82,6 +83,8 @@ Timezone is `CLOCK_TZ` in `include/config.h` (POSIX TZ string, default US Easter
 ~/.platformio/penv/bin/pip install intelhex
 ~/.platformio/penv/bin/pio run -t upload -t monitor
 ```
+
+After the first USB flash, update over WiFi: `CLOCK_HOST=<clock IP> CLOCK_COOKIE=<cookie file> pio run -e ota -t upload`, or use Firmware in web Settings. See [docs/notes/ota.md](docs/notes/ota.md).
 
 The serial monitor prints the controller ID on boot; see [docs/notes/display.md](docs/notes/display.md).
 

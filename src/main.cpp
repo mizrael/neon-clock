@@ -20,10 +20,12 @@
 #include "web.hpp"
 #include "wifi_setup.hpp"
 
+#include <esp_ota_ops.h>
+
 static LGFX lcd;
 static LGFX_Sprite face(&lcd);
 
-enum class Screen { Clock, Settings, AlarmList, AlarmEdit, Ringing, Radio, Timer, TimerSet, TimerRing, Error };
+enum class Screen { Clock, Settings, AlarmList, AlarmEdit, Ringing, Radio, Timer, TimerSet, TimerRing, Updating, Error };
 enum class TimerState : uint8_t { Off, Running, Paused, Ringing };
 static TimerState timerState;
 static uint32_t kitchenEnd, timerLeft, timerRingStart, timerShown;
@@ -1093,6 +1095,21 @@ static void handleTap(int x, int y) {
   }
 }
 
+extern "C" bool verifyRollbackLater() { return true; }
+
+static void confirmFirmware() {
+#ifdef OTA_ROLLBACK_TEST
+  if (millis() > 40000) ESP.restart();
+  return;
+#endif
+  static bool done;
+  if (done || millis() < 30000 || WiFi.status() != WL_CONNECTED) return;
+  done = true;
+  esp_ota_img_states_t st;
+  if (esp_ota_get_state_partition(esp_ota_get_running_partition(), &st) == ESP_OK && st == ESP_OTA_IMG_PENDING_VERIFY)
+    esp_ota_mark_app_valid_cancel_rollback();
+}
+
 void setup() {
   Serial.begin(115200);
   delay(2000);
@@ -1191,7 +1208,8 @@ void loop() {
     pinFlashUntil = 0;
     if (screen == Screen::Settings) showSettings();
   }
-  weatherLoop(!anyRinging());
+  confirmFirmware();
+  weatherLoop(!anyRinging() && screen != Screen::Updating);
   if (weatherTake()) lastDrawn = 0;
   uint32_t until = millis() + 50;
   do {
@@ -1370,6 +1388,29 @@ const char* appTimerSoundName(int i) { return TIMER_SOUNDS[i]; }
 
 uint8_t appTimerState() { return (uint8_t)timerState; }
 uint32_t appTimerLeft() { return (timerRemaining() + 999) / 1000; }
+
+void appOta(int percent) {
+  if (percent == 0) {
+    screen = Screen::Updating;
+    radioOn = false;
+    previewUntil = 0;
+    voiceStart = 0;
+    dropCast();
+    audioStop();
+    ui::clear(lcd);
+    ui::retryIcon(lcd, 160, 70, ui::dim(TFT_CYAN));
+    ui::label(lcd, "Updating", 160, 120);
+    lcd.drawRect(40, 150, 240, 20, ui::dim(TFT_CYAN));
+  } else if (percent > 0 && percent < 100) {
+    lcd.fillRect(42, 152, 236 * percent / 100, 16, ui::dim(TFT_CYAN));
+  } else if (percent == 100) {
+    lcd.fillRect(42, 152, 236, 16, ui::dim(TFT_GREEN));
+    delay(500);
+    ESP.restart();
+  } else if (screen == Screen::Updating) {
+    showClock();
+  }
+}
 
 bool appShowScreen(const String& name) {
   if (anyRinging()) return false;

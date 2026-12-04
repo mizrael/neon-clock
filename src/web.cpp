@@ -1,6 +1,8 @@
 #include "web.hpp"
 
 #include <LittleFS.h>
+#include <Update.h>
+#include <esp_ota_ops.h>
 #include <WebServer.h>
 
 #include "app.hpp"
@@ -102,7 +104,8 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 <div class=card><form id=wf class=row><i data-i=place style="color:#ff2a6d"></i><input id=wq class=in placeholder="City"><button class=ib data-i=search data-tip="Find city"></button></form><div id=wr></div><div class=row><span class="grow cap" id=wp></span><span class=cap>&deg;C</span><label class=sw data-tip=Fahrenheit><input type=checkbox id=wu></label><span class=cap>&deg;F</span></div></div>
 <div class=card><form id=nf class=row><i data-i=lock style="color:#ff2a6d"></i><input id=np class=in inputmode=numeric maxlength=4 placeholder="New PIN" autocomplete=off><label class=sw data-tip="PIN on"><input type=checkbox id=pon></label><button class=ib data-i=check data-tip="Save PIN"></button></form><div class=row><i data-i=cast style="color:#ff2a6d"></i><span class=grow></span><label class=sw data-tip="DLNA casting"><input type=checkbox id=dln></label></div></div>
 <div class=card><div class=sws id=sws><button data-t=0 data-tip="Neon Night" style="background:linear-gradient(#0d0221 45%,#ff2a6d 46% 60%,#05d9e8 61%)"></button><button data-t=1 data-tip="Sunset Chrome" style="background:linear-gradient(#7a1f6e,#ff6b3d,#ffd23f)"></button><button data-t=2 data-tip=Terminal style="background:repeating-linear-gradient(0deg,#000 0 3px,#ffb000 3px 4px)"></button><button data-t=3 data-tip="Soft Cards" style="background:linear-gradient(135deg,#f4f1ee 50%,#c8102e 50%)"></button></div></div>
-<p class=ver>v22</p></div></main></div><div id=tip role=tooltip></div>
+<div class=card><div class=row><i data-i=upload style="color:#ff2a6d"></i><span class="grow cap" id=fws>Firmware</span><label class=ib data-tip="Upload firmware"><i data-i=upload></i><input type=file id=fw accept=".bin" hidden></label></div></div>
+<p class=ver>v23</p></div></main></div><div id=tip role=tooltip></div>
 <script>
 const IC={bell:'M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11a6 6 0 0 0-5-5.9V4a1 1 0 0 0-2 0v1.1A6 6 0 0 0 6 11v5l-2 2v1h16v-1z',
 radio:'M3 8l14-5 .7 1.9L8.6 8H21v13H3zm5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm6-5h5v-2h-5zm0 4h5v-2h-5z',
@@ -144,6 +147,9 @@ if($('tsd').options.length!=T.sounds.length)$('tsd').replaceChildren(...T.sounds
 $('tpz').innerHTML=svg(run?'pause':'play');tip($('tpz'),run?'Pause timer':'Resume timer');$('tpz').onclick=()=>post('timer',{a:run?'pause':'resume'})}
 setInterval(renderTimer,1000);$('tcx').onclick=()=>post('timer',{a:'cancel'});$('tst').onclick=()=>post('timer',{a:'stop'});
 $('tcf').onsubmit=e=>{e.preventDefault();const s=(+$('tcm').value||0)*60+(+$('tcs').value||0);if(s<10||s>5999)return alert('0:10 to 99:59');post('timer',{a:'start',s})};
+$('fw').onchange=e=>{const f=e.target.files[0];if(!f||!confirm('Install '+f.name+'? The clock restarts.'))return;const x=new XMLHttpRequest(),d=new FormData();d.append('fw',f);
+x.upload.onprogress=p=>$('fws').textContent=Math.round(p.loaded*100/p.total)+' %';x.onload=()=>{$('fws').textContent=x.status==200?'Restarting...':x.responseText;if(x.status==200)setTimeout(()=>location.reload(),20000)};
+x.onerror=()=>$('fws').textContent='Upload failed';x.open('POST','/api/ota');x.send(d);e.target.value=''};
 $('tsd').onchange=e=>post('timer',{a:'sound',i:e.target.value});$('tsp').onclick=()=>post('timer',{a:'preview',i:$('tsd').value});
 function tick(){const n=new Date();$('clk').textContent=p2(n.getHours())+':'+p2(n.getMinutes());$('date').textContent=n.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})}
 tick();setInterval(tick,5000);
@@ -453,7 +459,8 @@ static void handleState() {
   if (w.valid)
     json += ",\"t\":" + String(w.temp, 1) + ",\"hi\":" + String(w.hi, 1) + ",\"lo\":" + String(w.lo, 1) + ",\"code\":" + String(w.code) +
             ",\"day\":" + String(w.day ? 1 : 0) + ",\"age\":" + String((millis() - w.at) / 1000);
-  json += "},\"heap\":" + String(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)) + ",\"heapMin\":" +
+  json += "},\"fw\":\"" __DATE__ " " __TIME__ "\",\"slot\":\"" + String(esp_ota_get_running_partition()->label) + "\"";
+  json += ",\"heap\":" + String(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)) + ",\"heapMin\":" +
           String(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
   json += ",\"ringing\":" + String(appRinging() ? "true" : "false");
   json += ",\"timer\":{\"state\":" + String(appTimerState()) + ",\"left\":" + String(appTimerLeft()) + ",\"sound\":" + String(c.timerSound) + ",\"sounds\":[";
@@ -563,6 +570,49 @@ static void handleTimer() {
   ok();
 }
 
+static String otaError;
+static size_t otaTotal, otaDone;
+static int otaShown;
+
+static void otaChunk() {
+  HTTPUpload& u = server.upload();
+  if (u.status == UPLOAD_FILE_START) {
+    otaDone = 0;
+    otaShown = -1;
+    otaTotal = server.header("Content-Length").toInt();
+    otaError = !authorized() ? "Not paired" : appRinging() ? "Alarm is ringing" : "";
+    if (otaError.isEmpty() && !Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) otaError = Update.errorString();
+    if (otaError.isEmpty()) appOta(0);
+  } else if (u.status == UPLOAD_FILE_WRITE && otaError.isEmpty()) {
+    if (Update.write(u.buf, u.currentSize) != u.currentSize) otaError = Update.errorString();
+    otaDone += u.currentSize;
+    int pct = otaTotal ? std::min<int>(99, otaDone * 100 / otaTotal) : 50;
+    if (pct / 5 != otaShown) {
+      otaShown = pct / 5;
+      appOta(pct);
+    }
+  } else if (u.status == UPLOAD_FILE_END && otaError.isEmpty()) {
+    if (!Update.end(true)) otaError = Update.errorString();
+  } else if (u.status == UPLOAD_FILE_ABORTED) {
+    otaError = "Upload aborted";
+  }
+  if (!otaError.isEmpty() && Update.isRunning()) Update.abort();
+}
+
+static void otaDoneHandler() {
+  if (!guard()) return;
+  if (otaError.isEmpty() && !Update.isFinished()) otaError = "No firmware";
+  if (!otaError.isEmpty()) {
+    String e = otaError;
+    otaError = "No firmware";
+    appOta(-1);
+    return server.send(400, "text/plain", "Update failed: " + e);
+  }
+  server.sendHeader("Connection", "close");
+  server.send(200, "text/plain", "ok, rebooting");
+  appOta(100);
+}
+
 static void handleScreen() {
   if (!guard()) return;
   if (!appShowScreen(server.arg("s"))) return server.send(400, "text/plain", "s must be clock, alarms, settings or radio");
@@ -668,8 +718,8 @@ void webBegin() {
   if (running) return;
   static bool routed = false;
   if (!routed) {
-    const char* headers[] = {"Cookie", "SOAPACTION"};
-    server.collectHeaders(headers, 2);
+    const char* headers[] = {"Cookie", "SOAPACTION", "Content-Length"};
+    server.collectHeaders(headers, 3);
     dlnaRoutes(server);
     server.on("/", HTTP_GET, [] {
       server.sendHeader("Cache-Control", "no-store");
@@ -685,6 +735,7 @@ void webBegin() {
     server.on("/api/dlna", HTTP_POST, handleDlna);
     server.on("/api/place", HTTP_POST, handlePlace);
     server.on("/api/screen", HTTP_POST, handleScreen);
+    server.on("/api/ota", HTTP_POST, otaDoneHandler, otaChunk);
     server.on("/api/timer", HTTP_POST, handleTimer);
     server.on("/api/screenshot", HTTP_GET, handleScreenshot);
     server.on("/api/units", HTTP_POST, [] { handleLevel(appSetUnits, 0, 1); });

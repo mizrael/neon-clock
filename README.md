@@ -27,7 +27,7 @@ Synthwave alarm clock and internet radio on a MCUFRIEND 2.4" 8-bit parallel TFT 
 - City search, °C/°F, refresh every 30 min, greyed with its age when stale
 
 **Web control**
-- Phone page on the clock's IP: alarms, timer, radio, voice, settings, with autosave
+- Phone page at `http://neonclock.local` (mDNS) or the clock's IP: alarms, timer, radio, voice, settings, with autosave
 - 4-digit PIN pairing (default 0000, can be changed or turned off)
 
 **Themes**
@@ -72,7 +72,7 @@ The bus runs at 8 MHz; keep the jumpers short (see [docs/notes/display.md](docs/
 
 1. Flash (below). The clock shows a QR code: scan it with your phone, pick your network and enter its password.
 2. Top bar, left to right: bell (alarms), hourglass (timer), radio, gear (Settings).
-3. On your phone, open the address shown in Settings and enter the PIN shown next to it (default 0000). The PIN reset button in Settings sets it back to 0000.
+3. On your phone, open `http://neonclock.local` (or the address shown in Settings) and enter the PIN shown next to it (default 0000). The PIN reset button in Settings sets it back to 0000.
 4. In the web Settings tab, search your city for weather and pick a theme.
 
 Timezone is `CLOCK_TZ` in `include/config.h` (POSIX TZ string, default US Eastern). Anyone on the same WiFi can cast to the DLNA renderer, as with any network speaker; turn it off in Settings if you don't want that.
@@ -84,7 +84,7 @@ Timezone is `CLOCK_TZ` in `include/config.h` (POSIX TZ string, default US Easter
 ~/.platformio/penv/bin/pio run -t upload -t monitor
 ```
 
-After the first USB flash, update over WiFi: `CLOCK_HOST=<clock IP> CLOCK_COOKIE=<cookie file> pio run -e ota -t upload`, or use Firmware in web Settings. See [docs/notes/ota.md](docs/notes/ota.md).
+After the first USB flash, update over WiFi: `CLOCK_TOKEN=<token> pio run -e ota -t upload` (host defaults to `neonclock.local`), or use Firmware in web Settings. See [docs/notes/ota.md](docs/notes/ota.md).
 
 The serial monitor prints the controller ID on boot; see [docs/notes/display.md](docs/notes/display.md).
 

@@ -27,10 +27,9 @@ The dark bezel is a separate part, so you can print it black, or paint it, witho
 7. Screw on the back plate. The USB-C cable goes straight through the back opening into the native port (the J1-side port).
 
 ## Decisions
-- **TFT is rotated 180° from firmware rotation 5.** It's mounted flex-right, so the data row is on top and the control/power row is at the bottom.
+- **TFT is mounted flex-right**, so the data row is on top and the control/power row is at the bottom.
   - Flex-left would put A0–A4 on the top row, over 70 mm from S3 GPIO 8–12 (about 60 mm higher and 40 mm further back).
-  - Set the firmware to the 180° counterpart of 5, which is `setRotation(7)` in the 4–7 group, and flip the touch mapping the same way.
-  - Rotation 5 itself was never checked against the hardware, so confirm on the first boot.
+  - Confirmed on the printed case: the bench firmware (`setRotation(5)`, unchanged touch mapping) displays upright and touch lands under the finger. No flip needed.
 - **The S3 lies on a removable tray above the speaker.** At 63 mm with the antenna, the S3 only fits front to back in the band between the speaker and the TFT. Its USB end then lines up with the back plate.
 - **S3 pins point up.** J1 index 0–2 (3V3, 3V3, RST) and J3 index 0–2 are unused, so the front of the board can sit under the TFT.
   - J1 sits 13.95 mm right of centre, in the gap between the TFT's Vin pin and A0.

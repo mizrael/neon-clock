@@ -227,6 +227,38 @@ inline void sunriseIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
   lcd.fillRect(cx - 15, cy + 8, 31, 3, c);
 }
 
+inline void cloudIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
+  lcd.fillCircle(cx - 6, cy + 3, 6, c);
+  lcd.fillCircle(cx + 1, cy - 2, 7, c);
+  lcd.fillCircle(cx + 7, cy + 3, 5, c);
+  lcd.fillRect(cx - 6, cy + 3, 13, 6, c);
+}
+
+inline void weatherIcon(lgfx::LovyanGFX& lcd, int cx, int cy, int code, bool day, bool stale) {
+  uint16_t grey = dim(stale ? TFT_DARKGREY : TFT_LIGHTGREY), sun = dim(stale ? TFT_DARKGREY : TFT_YELLOW),
+           wet = dim(stale ? TFT_DARKGREY : TFT_CYAN);
+  if (code <= 1) {
+    if (day) return sunIcon(lcd, cx, cy, sun);
+    return lcd.fillArc(cx, cy, 5, 10, 100, 260, sun);
+  }
+  if (code == 2) {
+    lcd.fillCircle(cx + 5, cy - 6, 6, sun);
+    return cloudIcon(lcd, cx - 2, cy + 2, grey);
+  }
+  if (code == 3) return cloudIcon(lcd, cx, cy, grey);
+  if (code < 50) {
+    for (int y : {-6, 0, 6}) lcd.fillRect(cx - 11, cy + y, 22, 3, grey);
+    return;
+  }
+  cloudIcon(lcd, cx, cy - 4, grey);
+  if (code >= 95) return lcd.fillTriangle(cx + 2, cy + 4, cx - 4, cy + 13, cx + 4, cy + 10, sun);
+  bool snow = (code >= 71 && code <= 77) || code == 85 || code == 86;
+  for (int dx : {-6, 0, 6}) {
+    if (snow) lcd.fillCircle(cx + dx, cy + 10, 2, dim(TFT_WHITE));
+    else lcd.drawLine(cx + dx + 1, cy + 7, cx + dx - 2, cy + 13, wet);
+  }
+}
+
 inline void upIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) { lcd.fillTriangle(cx - 11, cy + 6, cx + 11, cy + 6, cx, cy - 7, c); }
 
 inline void downIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) { lcd.fillTriangle(cx - 11, cy - 6, cx + 11, cy - 6, cx, cy + 7, c); }

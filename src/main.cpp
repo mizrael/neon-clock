@@ -16,6 +16,7 @@
 #include "store.hpp"
 #include "touch.hpp"
 #include "ui.hpp"
+#include "weather.hpp"
 #include "web.hpp"
 #include "wifi_setup.hpp"
 
@@ -227,6 +228,27 @@ static void drawNextAlarm(time_t now) {
   ui::label(lcd, buf, 134, 218, middle_left);
 }
 
+static int toUnit(float c) { return lroundf(cfg.fahrenheit ? c * 9 / 5 + 32 : c); }
+
+static void drawWeather() {
+  ui::clearRect(lcd, 190, 0, 72, 56);
+  const Weather& w = weatherNow();
+  if (!w.valid) return;
+  uint32_t age = (millis() - w.at) / 1000;
+  bool stale = age > 3600;
+  ui::weatherIcon(lcd, 204, 20, w.code, w.day, stale);
+  char buf[16];
+  snprintf(buf, sizeof buf, "%d", toUnit(w.temp));
+  lcd.setFont(&fonts::FreeSansBold12pt7b);
+  lcd.setTextDatum(middle_left);
+  lcd.setTextColor(ui::dim(stale ? TFT_DARKGREY : ui::theme().text));
+  lcd.drawString(buf, 222, 20);
+  lcd.drawCircle(225 + lcd.textWidth(buf), 12, 2, ui::dim(stale ? TFT_DARKGREY : ui::theme().text));
+  if (stale) snprintf(buf, sizeof buf, "%luh old", (unsigned long)(age / 3600));
+  else snprintf(buf, sizeof buf, "%d/%d", toUnit(w.hi), toUnit(w.lo));
+  ui::smallLabel(lcd, buf, 226, 44, middle_center, stale ? TFT_DARKGREY : ui::theme().accent);
+}
+
 static void showClock() {
   screen = Screen::Clock;
   lastDrawn = 0;
@@ -235,6 +257,7 @@ static void showClock() {
   bellBtn().draw(lcd);
   radioBtn().draw(lcd);
   gearBtn.draw(lcd);
+  drawWeather();
   lastNextMinute = -1;
 }
 
@@ -698,6 +721,7 @@ static void tickClock(time_t t) {
   if (now.tm_min != lastNextMinute) {
     lastNextMinute = now.tm_min;
     drawNextAlarm(t);
+    drawWeather();
   }
 }
 
@@ -941,6 +965,8 @@ void loop() {
     pinFlashUntil = 0;
     if (screen == Screen::Settings) showSettings();
   }
+  weatherLoop(screen != Screen::Ringing);
+  if (weatherTake() && screen == Screen::Clock) drawWeather();
   uint32_t until = millis() + 50;
   do {
     webLoop();
@@ -1072,6 +1098,21 @@ void appSetTheme(uint8_t theme) {
   saveConfig(cfg);
   ui::themeIndex() = theme;
   refreshScreen();
+}
+
+void appSetPlace(float lat, float lon, const char* name) {
+  cfg.lat = lat;
+  cfg.lon = lon;
+  strlcpy(cfg.place, name, sizeof cfg.place);
+  saveConfig(cfg);
+  weatherRefresh();
+  if (screen == Screen::Clock) drawWeather();
+}
+
+void appSetUnits(uint8_t fahrenheit) {
+  cfg.fahrenheit = fahrenheit;
+  saveConfig(cfg);
+  if (screen == Screen::Clock) drawWeather();
 }
 
 void appSetDlna(bool on) {

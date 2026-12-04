@@ -1,6 +1,7 @@
 #include "store.hpp"
 
 #include <Preferences.h>
+#include <math.h>
 
 void loadConfig(Config& cfg) {
   Preferences p;
@@ -13,6 +14,8 @@ void loadConfig(Config& cfg) {
       cfg = c;
   }
   p.end();
+  cfg.place[sizeof cfg.place - 1] = 0;
+  if (!(fabsf(cfg.lat) <= 90 && fabsf(cfg.lon) <= 180)) cfg.place[0] = 0;
 }
 
 void saveConfig(const Config& cfg) {

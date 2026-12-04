@@ -7,6 +7,7 @@
 #include "auth.hpp"
 #include "dlna.hpp"
 #include "sounds.hpp"
+#include "weather.hpp"
 
 class ClockServer : public WebServer {
  public:
@@ -81,7 +82,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 .sws{display:flex;gap:14px;justify-content:center}.sws button{width:48px;height:48px;border-radius:50%;border:3px solid var(--line);padding:0}.sws button.act{border-color:var(--fg);box-shadow:0 0 10px var(--a1)}
 #pair{display:none;padding:30px 20px;text-align:center}#pair .t{text-align:center;width:100%;border-bottom:2px solid var(--a1);margin:20px 0}
 </style>
-<header><div><div id=clk>--:--</div><div id=date></div></div><div class=hs><span id=nxt></span><span id=rad></span></div></header>
+<header><div><div id=clk>--:--</div><div id=date></div></div><div class=hs><span id=wx></span><span id=nxt></span><span id=rad></span></div></header>
 <div id=pair><i data-i=lock style="color:#ff2a6d"></i><input id=pin class=t inputmode=numeric maxlength=4 placeholder="PIN" autocomplete=off><button class=pri id=pb>Pair</button></div>
 <div id=main style=display:none><nav><a href=#alarms data-i=bell></a><a href=#radio data-i=radio></a><a href=#voice data-i=mic></a><a href=#settings data-i=gear></a></nav>
 <main><div class=card id=ring><div class=row><button class=pri onclick="post('ring',{a:'snooze'})">Zz</button><button class=pri onclick="post('ring',{a:'stop'})" data-i=stop></button></div></div>
@@ -93,9 +94,10 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 <div class=tab id=t-voice><button class=mic id=talk data-i=mic></button><p id=vs></p><label class=fb><i data-i=upload></i>File<input type=file id=vf accept="audio/*" capture></label></div>
 <div class=tab id=t-settings><div class=card><div class=sl><i data-i=vol></i><input type=range id=vol min=1 max=10><b id=volv></b></div><div class=sl><i data-i=sun></i><input type=range id=bri min=1 max=5><b id=briv></b></div></div>
 <div class=card><div class=row><i data-i=note style="color:#ff2a6d"></i><span class="grow cap" id=cs></span><label class=ib><i data-i=upload></i><input type=file id=f accept=".mp3,.wav,audio/mpeg,audio/wav" hidden></label><button class="ib dim" id=csd data-i=trash></button></div></div>
+<div class=card><form id=wf class=row><i data-i=place style="color:#ff2a6d"></i><input id=wq class=in placeholder="City"><button class=ib data-i=search></button></form><div id=wr></div><div class=row><span class="grow cap" id=wp></span><span class=cap>&deg;C</span><label class=sw><input type=checkbox id=wu></label><span class=cap>&deg;F</span></div></div>
 <div class=card><form id=nf class=row><i data-i=lock style="color:#ff2a6d"></i><input id=np class=in inputmode=numeric maxlength=4 placeholder="New PIN" autocomplete=off><label class=sw><input type=checkbox id=pon></label><button class=ib data-i=check></button></form><div class=row><i data-i=cast style="color:#ff2a6d"></i><span class=grow></span><label class=sw><input type=checkbox id=dln></label></div></div>
 <div class=card><div class=sws id=sws><button data-t=0 style="background:linear-gradient(#0d0221 45%,#ff2a6d 46% 60%,#05d9e8 61%)"></button><button data-t=1 style="background:linear-gradient(#7a1f6e,#ff6b3d,#ffd23f)"></button><button data-t=2 style="background:repeating-linear-gradient(0deg,#000 0 3px,#ffb000 3px 4px)"></button><button data-t=3 style="background:linear-gradient(135deg,#f4f1ee 50%,#c8102e 50%)"></button></div></div>
-<p class=ver>v17</p></div></main></div>
+<p class=ver>v18</p></div></main></div>
 <script>
 const IC={bell:'M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11a6 6 0 0 0-5-5.9V4a1 1 0 0 0-2 0v1.1A6 6 0 0 0 6 11v5l-2 2v1h16v-1z',
 radio:'M3 8l14-5 .7 1.9L8.6 8H21v13H3zm5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm6-5h5v-2h-5zm0 4h5v-2h-5z',
@@ -103,7 +105,7 @@ mic:'M12 15a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v7a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a
 gear:'M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7 7 0 0 0-1.7-1L15 3h-4l-.3 2.9a7 7 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7 7 0 0 0 1.7 1L11 21h4l.3-2.9a7 7 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z',
 play:'M7 4v16l13-8z',stop:'M6 6h12v12H6z',prev:'M6 5h2v14H6zm3 7 10 7V5z',next:'M16 5h2v14h-2zM5 19l10-7L5 5z',plus:'M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z',
 trash:'M9 3h6l1 2h4v2H4V5h4zm-3 6h12l-1 12H7z',vol:'M4 9h4l5-4v14l-5-4H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z',
-rise:'M2 18h20v2H2zm10-8a6 6 0 0 1 6 6H6a6 6 0 0 1 6-6zM11 3h2v4h-2zM4.2 6.6l1.4-1.4 2.8 2.8-1.4 1.4zm15.6 0-2.8 2.8-1.4-1.4 2.8-2.8z',sun:'M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM11 1h2v4h-2zm0 18h2v4h-2zM1 11h4v2H1zm18 0h4v2h-4z',lock:'M6 10V8a6 6 0 0 1 12 0v2h1v12H5V10zm2 0h8V8a4 4 0 0 0-8 0z',
+rise:'M2 18h20v2H2zm10-8a6 6 0 0 1 6 6H6a6 6 0 0 1 6-6zM11 3h2v4h-2zM4.2 6.6l1.4-1.4 2.8 2.8-1.4 1.4zm15.6 0-2.8 2.8-1.4-1.4 2.8-2.8z',sun:'M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM11 1h2v4h-2zm0 18h2v4h-2zM1 11h4v2H1zm18 0h4v2h-4z',place:'M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z',lock:'M6 10V8a6 6 0 0 1 12 0v2h1v12H5V10zm2 0h8V8a4 4 0 0 0-8 0z',
 note:'M9 3v12.3A4 4 0 1 0 11 19V8h8V3z',upload:'M11 16V7.8L7.4 11.4 6 10l6-6 6 6-1.4 1.4L13 7.8V16zM5 18h14v2H5z',
 search:'M10 3a7 7 0 0 1 5.6 11.2l5.6 5.6-1.4 1.4-5.6-5.6A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z',cast:'M21 3H3a2 2 0 0 0-2 2v3h2V5h18v14h-7v2h7a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zM1 18v3h3a3 3 0 0 0-3-3zm0-4v2a5 5 0 0 1 5 5h2a7 7 0 0 0-7-7zm0-4v2a9 9 0 0 1 9 9h2A11 11 0 0 0 1 10z',check:'M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z'};
 const svg=k=>'<svg viewBox="0 0 24 24"><path d="'+IC[k]+'"/></svg>';const icons=r=>r.querySelectorAll('[data-i]').forEach(e=>e.insertAdjacentHTML('afterbegin',svg(e.dataset.i)));icons(document);
@@ -126,6 +128,7 @@ async function refresh(){const r=await fetch('/api/state');if(r.status==401)retu
 $('ring').style.display=S.ringing?'block':'none';setTheme(S.theme);
 if(!editing){$('alarms').replaceChildren(...S.alarms.map(alarmRow));$('addA').style.display=S.alarms.length<6?'flex':'none'}
 const nx=nextAlarm();$('nxt').innerHTML=nx?svg('bell')+(nx.toDateString()==new Date().toDateString()?'':nx.toLocaleDateString(undefined,{weekday:'short'})+' ')+p2(nx.getHours())+':'+p2(nx.getMinutes()):'';
+const W=S.wx,U=c=>Math.round(W.f?c*9/5+32:c)+'\u00b0';$('wx').textContent=W.t==null?'':(W.code<=1?(W.day?'\u2600\ufe0f':'\ud83c\udf19'):W.code==2?'\u26c5':W.code==3?'\u2601\ufe0f':W.code<50?'\ud83c\udf2b\ufe0f':W.code<70||(W.code>=80&&W.code<83)?'\ud83c\udf27\ufe0f':W.code<87?'\u2744\ufe0f':'\u26c8\ufe0f')+' '+U(W.t)+' '+U(W.hi)+'/'+U(W.lo)+(W.age>3600?' \u00b7 '+Math.round(W.age/3600)+'h old':'');$('wp').textContent=W.place||'\u2014';$('wu').checked=W.f;
 $('rad').innerHTML=S.radio.on||S.cast.state>0?svg('radio'):'';
 const cast=S.cast.state>0;$('st').textContent=cast?'\u25b6 DLNA \u00b7 '+(S.cast.title||'cast')+(S.cast.state==3?' (paused)':''):(S.stations[S.radio.index]||{name:'-'}).name;
 const busy=S.radio.on||cast;$('pp').innerHTML=svg(busy?'stop':'play');$('pp').onclick=()=>post('radio',{a:busy?'stop':'play'});
@@ -161,6 +164,10 @@ $('nf').onsubmit=e=>{e.preventDefault();editingPin=0;const p=$('np').value||(S.p
 post('pin',{pin:p,on:$('pon').checked?1:0});$('np').value=''};
 $('pb').onclick=async()=>{const r=await fetch('/api/pair',{method:'POST',body:new URLSearchParams({pin:$('pin').value})});
 if(!r.ok)return alert(await r.text());refresh()};
+$('wf').onsubmit=async e=>{e.preventDefault();const q=$('wq').value.trim();if(!q)return;$('wr').textContent='...';
+try{const j=await(await fetch('https://geocoding-api.open-meteo.com/v1/search?count=5&name='+encodeURIComponent(q))).json();
+$('wr').replaceChildren(...(j.results||[]).map(r=>{const n=[r.name,r.admin1,r.country_code].filter(Boolean).join(', ').slice(0,31);return li(n,'','check',()=>{$('wr').replaceChildren();$('wq').value='';post('place',{lat:r.latitude,lon:r.longitude,name:n})})}));if(!(j.results||[]).length)$('wr').textContent='No match'}catch(x){$('wr').textContent='Search needs internet'}};
+$('wu').onchange=e=>post('units',{v:e.target.checked?1:0});
 $('sf').onsubmit=async e=>{e.preventDefault();$('res').textContent='...';
 try{const r=await fetch('https://all.api.radio-browser.info/json/stations/byname/'+encodeURIComponent($('q').value)+'?limit=30&hidebroken=true&order=clickcount&reverse=true');
 const l=(await r.json()).filter(s=>/^(MP3|AAC|AAC\+)$/i.test(s.codec));
@@ -418,6 +425,13 @@ static void handleState() {
   json += ",\"theme\":" + String(c.theme) + ",\"volume\":" + String(c.volume) + ",\"brightness\":" + String(c.brightness);
   json += ",\"voice\":\"" + jsonEscape(appVoiceStatus()) + "\",\"voiceSeq\":" + String(voiceSeq);
   json += ",\"pinOn\":" + String(authEnabled() ? "true" : "false") + ",\"dlna\":" + String(c.dlna ? "true" : "false");
+  const Weather& w = weatherNow();
+  json += ",\"wx\":{\"place\":\"" + jsonEscape(c.place) + "\",\"f\":" + String(c.fahrenheit ? "true" : "false");
+  if (w.valid)
+    json += ",\"t\":" + String(w.temp, 1) + ",\"hi\":" + String(w.hi, 1) + ",\"lo\":" + String(w.lo, 1) + ",\"code\":" + String(w.code) +
+            ",\"day\":" + String(w.day ? 1 : 0) + ",\"age\":" + String((millis() - w.at) / 1000);
+  json += "},\"heap\":" + String(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)) + ",\"heapMin\":" +
+          String(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
   json += ",\"ringing\":" + String(appRinging() ? "true" : "false");
   json += ",\"radio\":{\"on\":" + String(appRadioOn() ? "true" : "false") + ",\"index\":" + String(c.radioIndex) + "}";
   json += ",\"cast\":{\"state\":" + String((int)appCastState()) + ",\"title\":\"" + jsonEscape(appCastTitle()) + "\"}";
@@ -492,6 +506,25 @@ static void handleLevel(void (*set)(uint8_t), int lo, int hi) {
   long v = server.arg("v").toInt();
   if (v < lo || v > hi) return server.send(400, "text/plain", "Out of range");
   set(v);
+  ok();
+}
+
+static bool floatArg(const char* name, float lo, float hi, float& v) {
+  String a = server.arg(name);
+  char* end;
+  v = strtof(a.c_str(), &end);
+  return !a.isEmpty() && *end == 0 && v >= lo && v <= hi;
+}
+
+static void handlePlace() {
+  if (!guard()) return;
+  float lat, lon;
+  String name = server.arg("name");
+  bool printable = name.length() > 0 && name.length() < sizeof(Config::place);
+  for (size_t i = 0; printable && i < name.length(); i++) printable = (uint8_t)name[i] >= 0x20;
+  if (!floatArg("lat", -90, 90, lat) || !floatArg("lon", -180, 180, lon) || !printable)
+    return server.send(400, "text/plain", "Bad place");
+  appSetPlace(lat, lon, name.c_str());
   ok();
 }
 
@@ -570,6 +603,8 @@ void webBegin() {
     server.on("/api/preview", HTTP_POST, handlePreview);
     server.on("/api/volume", HTTP_POST, [] { handleLevel(appSetVolume, 1, VOLUME_MAX); });
     server.on("/api/dlna", HTTP_POST, handleDlna);
+    server.on("/api/place", HTTP_POST, handlePlace);
+    server.on("/api/units", HTTP_POST, [] { handleLevel(appSetUnits, 0, 1); });
     server.on("/api/theme", HTTP_POST, [] { handleLevel(appSetTheme, 0, THEME_COUNT - 1); });
     server.on("/api/brightness", HTTP_POST, [] { handleLevel(appSetBrightness, 1, BRIGHTNESS_MAX); });
     server.on("/api/radio", HTTP_POST, handleRadio);

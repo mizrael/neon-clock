@@ -18,6 +18,8 @@ void appSetVolume(uint8_t level);
 void appSetBrightness(uint8_t level);
 void appSetTheme(uint8_t theme);
 void appSetDlna(bool on);
+void appSetPlace(float lat, float lon, const char* name);
+void appSetUnits(uint8_t fahrenheit);
 void appRadioPlay(bool on);
 void appRadioStep(int delta);
 void appRadioSelect(int index);

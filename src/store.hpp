@@ -12,6 +12,9 @@ struct Config {
   uint8_t radioIndex = 0;
   uint8_t theme = 0;
   bool dlna = true;
+  bool fahrenheit = false;
+  float lat = 0, lon = 0;
+  char place[32] = "";
 };
 
 static const uint8_t VOLUME_MAX = 10;

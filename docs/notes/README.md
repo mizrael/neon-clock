@@ -10,4 +10,5 @@
 - [web](web.md): phone control page, API, PIN pairing
 - [voice](voice.md): walkie-talkie voice messages from the phone
 - [cast](cast.md): DLNA renderer, protocol scope, priority, AirPlay decision
+- [weather](weather.md): Open-Meteo fetch, TLS roots, schedule, location and units
 - [enclosure](enclosure.md): retro TV case model, print settings, assembly, TFT mount, print feedback

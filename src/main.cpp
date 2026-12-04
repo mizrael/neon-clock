@@ -63,13 +63,14 @@ static const ui::Button setupBtn{180, 170, 120, 56, ui::wifiIcon, TFT_CYAN};
 
 static const ui::Button gearBtn{264, 0, 56, 56, ui::gearIcon, TFT_LIGHTGREY};
 
-static const ui::Button wifiBtn{262, 10, 52, 48, ui::wifiIcon, TFT_CYAN};
-static const ui::Button pinBtn{10, 190, 80, 46, ui::retryIcon, TFT_YELLOW};
-static const ui::Button volDownBtn{200, 70, 52, 48, ui::minusIcon, TFT_WHITE};
-static const ui::Button volUpBtn{262, 70, 52, 48, ui::plusIcon, TFT_WHITE};
-static const ui::Button briDownBtn{200, 130, 52, 48, ui::minusIcon, TFT_WHITE};
-static const ui::Button briUpBtn{262, 130, 52, 48, ui::plusIcon, TFT_WHITE};
-static const ui::Button closeBtn{100, 190, 120, 46, ui::backIcon, TFT_WHITE};
+static const int SET_HDR = 44, SET_ROW = 48, SET_ROWS = 6, SET_VIEW = 240 - SET_HDR, SET_MAX = SET_ROWS * SET_ROW - SET_VIEW;
+static const int DRAG_DEADZONE = 8;
+static int setScroll, pressX, pressY, pressScroll;
+static bool dragging;
+static const char* const THEME_NAMES[] = {"Neon Night", "Sunset Chrome", "Terminal", "Soft Cards"};
+static const ui::Button setBackBtn{0, 0, 64, 44, ui::backIcon, TFT_WHITE};
+static const ui::Button rowLeftBtn{200, 2, 52, 44, ui::minusIcon, TFT_WHITE};
+static const ui::Button rowRightBtn{262, 2, 52, 44, ui::plusIcon, TFT_WHITE};
 
 static const ui::Button hourUpBtn{64, 0, 80, 34, ui::plusIcon, TFT_WHITE};
 static const ui::Button minUpBtn{176, 0, 80, 34, ui::plusIcon, TFT_WHITE};
@@ -96,6 +97,9 @@ static bool anyAlarmOn() {
   return false;
 }
 
+static ui::Button upBtn() { return {200, 0, 56, 44, ui::upIcon, (uint16_t)(setScroll > 0 ? TFT_CYAN : TFT_DARKGREY)}; }
+static ui::Button downBtn() { return {262, 0, 56, 44, ui::downIcon, (uint16_t)(setScroll < SET_MAX ? TFT_CYAN : TFT_DARKGREY)}; }
+static ui::Button rowBtn(const ui::Button& b, int top, ui::Icon icon, uint16_t color) { return {b.x, (int16_t)(b.y + top), b.w, b.h, icon, color}; }
 static ui::Button bellBtn() { return {0, 0, 56, 56, ui::bellIcon, alarmColor(anyAlarmOn())}; }
 static ui::Button rowToggleBtn(int i) { return {250, (int16_t)(i * ROW_H + 1), 66, ROW_H - 2, ui::bellIcon, alarmColor(alarms.items[i].on)}; }
 static ui::Button trashBtn() { return {112, 188, 96, 50, ui::trashIcon, (uint16_t)(deleteArmed ? TFT_RED : TFT_LIGHTGREY)}; }
@@ -293,29 +297,90 @@ static void setupFlow(bool cancellable) {
   }
 }
 
+static void drawSettingsRow(lgfx::LovyanGFX& g, int row, int top) {
+  int cy = top + SET_ROW / 2;
+  switch (row) {
+    case 0: {
+      String ssid, pass;
+      loadCreds(ssid, pass);
+      if (ssid.length() > 13) ssid = ssid.substring(0, 12) + "~";
+      ui::wifiIcon(g, 24, cy - 4, ui::dim(WiFi.status() == WL_CONNECTED ? TFT_GREEN : TFT_RED));
+      ui::label(g, ssid.c_str(), 52, cy, middle_left);
+      rowBtn(rowRightBtn, top, ui::wifiIcon, TFT_CYAN).draw(g);
+      break;
+    }
+    case 1: {
+      uint16_t c = pinFlashUntil ? TFT_YELLOW : TFT_CYAN;
+      ui::lockIcon(g, 24, cy, ui::dim(ui::rgb(255, 42, 109)));
+      ui::smallLabel(g, WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString().c_str() : "-", 52, cy - 9, middle_left, c);
+      ui::smallLabel(g, ("PIN " + (authEnabled() ? authPin() : String("off"))).c_str(), 52, cy + 9, middle_left, c);
+      if (!pinIsDefault()) rowBtn(rowRightBtn, top, ui::retryIcon, TFT_YELLOW).draw(g);
+      break;
+    }
+    case 2:
+    case 3: {
+      bool vol = row == 2;
+      (vol ? ui::speakerIcon : ui::sunIcon)(g, 24, cy, ui::dim(vol ? TFT_WHITE : TFT_YELLOW));
+      ui::bar(g, 52, cy - 8, 140, 16, vol ? cfg.volume : cfg.brightness, vol ? VOLUME_MAX : BRIGHTNESS_MAX, vol ? TFT_CYAN : TFT_YELLOW);
+      rowBtn(rowLeftBtn, top, ui::minusIcon, TFT_WHITE).draw(g);
+      rowBtn(rowRightBtn, top, ui::plusIcon, TFT_WHITE).draw(g);
+      break;
+    }
+    case 4:
+      ui::paletteIcon(g, 24, cy, ui::dim(TFT_WHITE));
+      ui::label(g, THEME_NAMES[cfg.theme < THEME_COUNT ? cfg.theme : 0], 52, cy, middle_left);
+      rowBtn(rowRightBtn, top, ui::nextIcon, TFT_CYAN).draw(g);
+      break;
+    case 5:
+      ui::castIcon(g, 24, cy, ui::dim(ui::rgb(255, 42, 109)));
+      ui::label(g, "DLNA", 52, cy, middle_left);
+      ui::toggle(g, 258, cy - 15, cfg.dlna, TFT_CYAN);
+      break;
+  }
+  if (row < SET_ROWS - 1) g.drawFastHLine(8, top + SET_ROW - 1, 300, ui::dim(TFT_DARKGREY));
+}
+
+static void drawSettingsList() {
+  int thumb = SET_VIEW * SET_VIEW / (SET_ROWS * SET_ROW);
+  int thumbY = SET_HDR + (SET_VIEW - thumb) * setScroll / SET_MAX;
+  for (int top = SET_HDR; top < lcd.height(); top += face.height()) {
+    int h = std::min<int>(face.height(), lcd.height() - top);
+    ui::background(face, 0, 0, face.width(), h, top);
+    for (int row = 0; row < SET_ROWS; row++) {
+      int y = SET_HDR + row * SET_ROW - setScroll - top;
+      if (y < h && y + SET_ROW > 0) drawSettingsRow(face, row, y);
+    }
+    face.fillRect(316, thumbY - top, 3, thumb, ui::dim(TFT_CYAN));
+    face.pushSprite(0, top);
+  }
+}
+
+static void drawSettingsHeader() {
+  upBtn().draw(lcd);
+  downBtn().draw(lcd);
+}
+
 static void showSettings() {
   screen = Screen::Settings;
-  ui::clear(lcd);
-  String ssid, pass;
-  loadCreds(ssid, pass);
-  if (ssid.length() > 11) ssid = ssid.substring(0, 10) + "~";
-  ui::wifiIcon(lcd, 24, 30, ui::dim(WiFi.status() == WL_CONNECTED ? TFT_GREEN : TFT_RED));
-  ui::label(lcd, ssid.c_str(), 52, 24, middle_left);
-  if (WiFi.status() == WL_CONNECTED) {
-    String url = WiFi.localIP().toString() + "  PIN " + (authEnabled() ? authPin() : String("off"));
-    ui::smallLabel(lcd, url.c_str(), 52, 48, middle_left, pinFlashUntil ? TFT_YELLOW : TFT_CYAN);
-  }
-  wifiBtn.draw(lcd);
-  if (!pinIsDefault()) pinBtn.draw(lcd);
-  ui::speakerIcon(lcd, 24, 94, ui::dim(TFT_WHITE));
-  ui::bar(lcd, 52, 86, 140, 16, cfg.volume, VOLUME_MAX, TFT_CYAN);
-  volDownBtn.draw(lcd);
-  volUpBtn.draw(lcd);
-  ui::sunIcon(lcd, 24, 154, ui::dim(TFT_YELLOW));
-  ui::bar(lcd, 52, 146, 140, 16, cfg.brightness, BRIGHTNESS_MAX, TFT_YELLOW);
-  briDownBtn.draw(lcd);
-  briUpBtn.draw(lcd);
-  closeBtn.draw(lcd);
+  ui::clearRect(lcd, 0, 0, lcd.width(), SET_HDR);
+  setBackBtn.draw(lcd);
+  drawSettingsHeader();
+  lcd.drawFastHLine(0, SET_HDR - 1, lcd.width(), ui::dim(ui::rgb(255, 42, 109)));
+  drawSettingsList();
+}
+
+static void openSettings() {
+  setScroll = 0;
+  showSettings();
+}
+
+static void scrollSettings(int to) {
+  to = constrain(to, 0, SET_MAX);
+  if (to == setScroll) return;
+  bool edge = to == 0 || to == SET_MAX || setScroll == 0 || setScroll == SET_MAX;
+  setScroll = to;
+  drawSettingsList();
+  if (edge) drawSettingsHeader();
 }
 
 static const char DAY_LETTERS[] = "MTWTFSS";
@@ -579,7 +644,7 @@ static void changeVolume(int delta) {
   cfg.volume = constrain(cfg.volume + delta, 1, VOLUME_MAX);
   saveConfig(cfg);
   audioSetVolume(cfg.volume, VOLUME_MAX);
-  showSettings();
+  drawSettingsList();
   if (!radioOn) audioTone(1000, 120);
 }
 
@@ -599,25 +664,50 @@ static void handleRepeatable(int x, int y) {
   drawAlarmTime();
 }
 
+static void settingsTap(int x, int y) {
+  if (y < SET_HDR) {
+    if (setBackBtn.hit(x, y)) showClock();
+    else if (upBtn().hit(x, y)) scrollSettings(setScroll - SET_ROW);
+    else if (downBtn().hit(x, y)) scrollSettings(setScroll + SET_ROW);
+    return;
+  }
+  int cy = y - SET_HDR + setScroll, row = cy / SET_ROW, ry = cy % SET_ROW;
+  bool left = rowLeftBtn.hit(x, ry), right = rowRightBtn.hit(x, ry);
+  switch (row) {
+    case 0:
+      if (right) setupFlow(true);
+      break;
+    case 1:
+      if (right && !pinIsDefault()) {
+        authReset();
+        pinFlashUntil = millis() + 1500;
+        drawSettingsList();
+      }
+      break;
+    case 2:
+      if (left || right) changeVolume(right ? 1 : -1);
+      break;
+    case 3:
+      if (left || right) changeBrightness(right ? 1 : -1);
+      break;
+    case 4:
+      if (right) appSetTheme(cfg.theme >= 2 ? 0 : cfg.theme + 1);
+      break;
+    case 5:
+      if (x >= 250) appSetDlna(!cfg.dlna);
+      break;
+  }
+}
+
 static void handleTap(int x, int y) {
   switch (screen) {
     case Screen::Clock:
-      if (gearBtn.hit(x, y)) showSettings();
+      if (gearBtn.hit(x, y)) openSettings();
       else if (bellBtn().hit(x, y)) showAlarmList();
       else if (radioBtn().hit(x, y)) showRadio();
       break;
     case Screen::Settings:
-      if (wifiBtn.hit(x, y)) setupFlow(true);
-      else if (!pinIsDefault() && pinBtn.hit(x, y)) {
-        authReset();
-        pinFlashUntil = millis() + 1500;
-        showSettings();
-      }
-      else if (volDownBtn.hit(x, y)) changeVolume(-1);
-      else if (volUpBtn.hit(x, y)) changeVolume(1);
-      else if (briDownBtn.hit(x, y)) changeBrightness(-1);
-      else if (briUpBtn.hit(x, y)) changeBrightness(1);
-      else if (closeBtn.hit(x, y)) showClock();
+      settingsTap(x, y);
       break;
     case Screen::AlarmList:
       if (listBackBtn.hit(x, y)) {
@@ -713,9 +803,24 @@ void setup() {
 void loop() {
   int x, y;
   Touch ev = touchPoll(lcd, x, y);
+  bool settingsPress = pressScreen == Screen::Settings && screen == Screen::Settings;
   if (ev == Touch::Tap) {
     pressScreen = screen;
-    handleTap(x, y);
+    if (screen == Screen::Settings) {
+      pressX = x;
+      pressY = y;
+      pressScroll = setScroll;
+      dragging = false;
+    } else {
+      handleTap(x, y);
+    }
+  } else if ((ev == Touch::Move || ev == Touch::Repeat) && settingsPress && pressY >= SET_HDR) {
+    if (dragging || abs(y - pressY) >= DRAG_DEADZONE) {
+      dragging = true;
+      scrollSettings(pressScroll - (y - pressY));
+    }
+  } else if (ev == Touch::Release && settingsPress) {
+    if (!dragging) handleTap(pressX, pressY);
   } else if (ev == Touch::Repeat && screen == Screen::AlarmEdit && pressScreen == Screen::AlarmEdit) {
     handleRepeatable(x, y);
   }
@@ -906,6 +1011,7 @@ void appSetTheme(uint8_t theme) {
 void appSetDlna(bool on) {
   cfg.dlna = on;
   saveConfig(cfg);
+  if (screen == Screen::Settings) drawSettingsList();
   if (on) return dlnaBegin();
   appCastStop();
   dlnaStop();

@@ -221,6 +221,42 @@ inline void trashIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
   for (int dx : {-4, 0, 4}) lcd.fillRect(cx + dx - 1, cy - 2, 2, 12, buttonBg());
 }
 
+inline void upIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) { lcd.fillTriangle(cx - 11, cy + 6, cx + 11, cy + 6, cx, cy - 7, c); }
+
+inline void downIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) { lcd.fillTriangle(cx - 11, cy - 6, cx + 11, cy - 6, cx, cy + 7, c); }
+
+inline void lockIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
+  lcd.fillRect(cx - 8, cy - 2, 17, 13, c);
+  lcd.fillArc(cx, cy - 4, 4, 7, 180, 360, c);
+  lcd.fillRect(cx - 7, cy - 4, 3, 3, c);
+  lcd.fillRect(cx + 5, cy - 4, 3, 3, c);
+}
+
+inline void castIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
+  lcd.drawRect(cx - 12, cy - 10, 25, 19, c);
+  lcd.drawRect(cx - 11, cy - 9, 23, 17, c);
+  lcd.fillRect(cx - 14, cy + 2, 6, 8, buttonBg());
+  lcd.fillArc(cx - 12, cy + 9, 4, 6, 270, 360, c);
+  lcd.fillArc(cx - 12, cy + 9, 9, 11, 270, 360, c);
+}
+
+inline void paletteIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
+  lcd.drawCircle(cx, cy, 12, c);
+  lcd.drawCircle(cx, cy, 11, c);
+  lcd.fillCircle(cx - 5, cy - 4, 3, dim(rgb(255, 42, 109)));
+  lcd.fillCircle(cx + 4, cy - 5, 3, dim(rgb(5, 217, 232)));
+  lcd.fillCircle(cx - 5, cy + 5, 3, dim(rgb(255, 210, 63)));
+}
+
+inline void toggle(lgfx::LovyanGFX& lcd, int x, int y, bool on, uint16_t color) {
+  int r = theme().square ? 0 : 15;
+  uint16_t c = on ? dim(color) : dim(TFT_DARKGREY);
+  lcd.fillRoundRect(x, y, 56, 30, r, buttonBg());
+  lcd.drawRoundRect(x, y, 56, 30, r, c);
+  lcd.drawRoundRect(x + 1, y + 1, 54, 28, r, c);
+  lcd.fillRoundRect(on ? x + 30 : x + 4, y + 4, 22, 22, r ? 11 : 0, c);
+}
+
 struct Button {
   int16_t x, y, w, h;
   Icon icon;

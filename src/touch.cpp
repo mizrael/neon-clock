@@ -38,8 +38,13 @@ static bool readRaw(LGFX& lcd, int& rx, int& ry) {
 Touch touchPoll(LGFX& lcd, int& x, int& y) {
   static bool down = false;
   static uint32_t next = 0;
+  static int lastX, lastY;
   int rx, ry;
   bool pressed = readRaw(lcd, rx, ry);
+  if (pressed) {
+    lastX = constrain(M + (long)(rx - TL_X) * (lcd.width() - 2 * M) / (TR_X - TL_X), 0, lcd.width() - 1);
+    lastY = constrain(M + (long)(ry - TL_Y) * (lcd.height() - 2 * M) / (BL_Y - TL_Y), 0, lcd.height() - 1);
+  }
   Touch ev = Touch::None;
   if (pressed && !down) {
     ev = Touch::Tap;
@@ -47,11 +52,14 @@ Touch touchPoll(LGFX& lcd, int& x, int& y) {
   } else if (pressed && millis() >= next) {
     ev = Touch::Repeat;
     next = millis() + 120;
+  } else if (pressed) {
+    ev = Touch::Move;
+  } else if (down) {
+    ev = Touch::Release;
   }
   down = pressed;
-  if (ev == Touch::None) return ev;
-  x = constrain(M + (long)(rx - TL_X) * (lcd.width() - 2 * M) / (TR_X - TL_X), 0, lcd.width() - 1);
-  y = constrain(M + (long)(ry - TL_Y) * (lcd.height() - 2 * M) / (BL_Y - TL_Y), 0, lcd.height() - 1);
+  x = lastX;
+  y = lastY;
   return ev;
 }
 

@@ -91,4 +91,4 @@ The serial monitor prints the controller ID on boot; see [docs/notes/display.md]
 |---|---|---|
 | <img src="docs/photos/assembled-front.jpg" width="240" alt="Assembled, clock face"> | <img src="docs/photos/case-front-off.jpg" width="240" alt="Case front, screen off"> | <img src="docs/photos/case-back.jpg" width="240" alt="Case back with USB-C"> |
 | <img src="docs/photos/inside.jpg" width="240" alt="Inside the case"> | <img src="docs/photos/tft-shield.jpg" width="240" alt="MCUFRIEND 2.4 inch TFT shield"> | <img src="docs/photos/esp32-s3.jpg" width="240" alt="ESP32-S3 N16R8 devkit"> |
-| <img src="docs/photos/max98357a-amp.jpg" width="240" alt="MAX98357A I2S amp"> | [Radio demo (12 s video)](docs/photos/clock-radio-demo.mp4) | |
+| <img src="docs/photos/max98357a-amp.jpg" width="240" alt="MAX98357A I2S amp"> | [Radio demo (12 s video, with sound)](docs/photos/clock-radio-demo.mp4) | |

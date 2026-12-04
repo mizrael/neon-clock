@@ -8,3 +8,4 @@
 *.mp3
 *.png
 /test-*
+.DS_Store

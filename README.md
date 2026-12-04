@@ -29,6 +29,7 @@ Synthwave alarm clock and internet radio on a MCUFRIEND 2.4" 8-bit parallel TFT 
 **Web control**
 - Phone page at `http://neonclock.local` (mDNS) or the clock's IP: alarms, timer, radio, voice, settings, with autosave
 - 4-digit PIN pairing (default 0000, can be changed or turned off)
+- Optional agent token (Bearer) for scripts, OTA and AI agents; off by default, regenerable
 
 **Themes**
 - Neon Night, Sunset Chrome and Terminal on the clock and the web page; Soft Cards on the web

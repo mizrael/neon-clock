@@ -2,7 +2,8 @@
 
 #include <Preferences.h>
 
-static String pin, token;
+static String pin, token, agent;
+static bool agentOn;
 static bool enabled = true;
 static const char* DEFAULT_PIN = "0000";
 static uint8_t failures;
@@ -42,6 +43,36 @@ void authBegin() {
   }
   p.end();
   if (!has || !validPin(pin) || token.length() != 32) save(DEFAULT_PIN, true);
+  p.begin("auth", false);
+  agent = p.getString("agent", "");
+  agentOn = p.getBool("agentOn", false);
+  p.end();
+  if (agent.length() != 64) authAgentRegenerate();
+}
+
+static void saveAgent() {
+  Preferences p;
+  p.begin("auth", false);
+  p.putString("agent", agent);
+  p.putBool("agentOn", agentOn);
+  p.end();
+}
+
+bool authAgentEnabled() { return agentOn; }
+String authAgentToken() { return agent; }
+
+void authAgentSet(bool on) {
+  agentOn = on;
+  saveAgent();
+}
+
+void authAgentRegenerate() {
+  uint8_t raw[32];
+  esp_fill_random(raw, sizeof raw);
+  char buf[65];
+  for (int i = 0; i < 32; i++) snprintf(buf + 2 * i, 3, "%02x", raw[i]);
+  agent = buf;
+  saveAgent();
 }
 
 String authPin() { return pin; }
@@ -79,3 +110,5 @@ bool authCheckPin(const String& candidate) {
 }
 
 bool authCheckToken(const String& candidate) { return equal(candidate, token); }
+
+bool authCheckAgent(const String& bearer) { return agentOn && agent.length() == 64 && equal(bearer, agent); }

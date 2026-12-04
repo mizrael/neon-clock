@@ -108,7 +108,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 <div class=card><div class=sws id=sws><button data-t=0 data-tip="Neon Night" style="background:linear-gradient(#0d0221 45%,#ff2a6d 46% 60%,#05d9e8 61%)"></button><button data-t=1 data-tip="Sunset Chrome" style="background:linear-gradient(#7a1f6e,#ff6b3d,#ffd23f)"></button><button data-t=2 data-tip=Terminal style="background:repeating-linear-gradient(0deg,#000 0 3px,#ffb000 3px 4px)"></button><button data-t=3 data-tip="Soft Cards" style="background:linear-gradient(135deg,#f4f1ee 50%,#c8102e 50%)"></button></div></div>
 <div class=card><div class=row><i data-i=key style="color:#ff2a6d"></i><span class="grow cap">Agent access</span><label class=sw data-tip="Agent token on"><input type=checkbox id=agt></label></div><div class=row id=agr style="margin-top:10px"><input class=in id=agk readonly aria-label="Agent token" title="Agent token" type=password><button class=ib id=agc data-i=copy data-tip="Copy token"></button><button class="ib dim" id=agn data-i=retry data-tip="New token"></button></div></div>
 <div class=card><div class=row><i data-i=upload style="color:#ff2a6d"></i><span class="grow cap" id=fws>Firmware</span><label class=ib data-tip="Upload firmware"><i data-i=upload></i><input type=file id=fw accept=".bin" hidden></label></div></div>
-<p class=ver>v24</p></div></main></div><div id=tip role=tooltip></div>
+<p class=ver>v25</p></div></main></div><div id=tip role=tooltip></div>
 <script>
 const IC={bell:'M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11a6 6 0 0 0-5-5.9V4a1 1 0 0 0-2 0v1.1A6 6 0 0 0 6 11v5l-2 2v1h16v-1z',
 radio:'M3 8l14-5 .7 1.9L8.6 8H21v13H3zm5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm6-5h5v-2h-5zm0 4h5v-2h-5z',
@@ -168,7 +168,7 @@ if(!editing){$('alarms').replaceChildren(...S.alarms.map(alarmRow));$('addA').st
 const nx=nextAlarm();$('nxt').innerHTML=nx?svg('bell')+(nx.toDateString()==new Date().toDateString()?'':nx.toLocaleDateString(undefined,{weekday:'short'})+' ')+p2(nx.getHours())+':'+p2(nx.getMinutes()):'';
 const W=S.wx,U=c=>Math.round(W.f?c*9/5+32:c)+'\u00b0';$('wx').textContent=W.t==null?'':(W.code<=1?(W.day?'\u2600\ufe0f':'\ud83c\udf19'):W.code==2?'\u26c5':W.code==3?'\u2601\ufe0f':W.code<50?'\ud83c\udf2b\ufe0f':W.code<70||(W.code>=80&&W.code<83)?'\ud83c\udf27\ufe0f':W.code<87?'\u2744\ufe0f':'\u26c8\ufe0f')+' '+U(W.t)+' '+U(W.hi)+'/'+U(W.lo)+(W.age>3600?' \u00b7 '+Math.round(W.age/3600)+'h old':'');$('wp').textContent=W.place||'\u2014';$('wu').checked=W.f;
 $('rad').innerHTML=S.radio.on||S.cast.state>0?svg('radio'):'';
-const cast=S.cast.state>0;$('st').textContent=cast?'\u25b6 DLNA \u00b7 '+(S.cast.title||'cast')+(S.cast.state==3?' (paused)':''):(S.stations[S.radio.index]||{name:'-'}).name;
+const cast=S.cast.state>0;$('st').textContent=cast?'\u25b6 '+S.cast.source+' \u00b7 '+(S.cast.title||'cast')+(S.cast.state==3?' (paused)':''):(S.stations[S.radio.index]||{name:'-'}).name;
 const busy=S.radio.on||cast;$('pp').innerHTML=svg(busy?'stop':'play');tip($('pp'),busy?'Stop':'Play');$('pp').onclick=()=>post('radio',{a:busy?'stop':'play'});
 for(const[k,v]of[['vol',S.volume],['bri',S.brightness]])if(document.activeElement!=$(k)){$(k).value=v;$(k+'v').textContent=v;fill($(k))}
 $('list').replaceChildren(...S.stations.map((s,i)=>{const cur=i==S.radio.index,on=cur&&S.radio.on,r=li(s.name,'','trash',()=>confirm('Remove '+s.name+'?')&&post('station/del',{i}),cur?'cur':''),b=document.createElement('button');
@@ -480,7 +480,7 @@ static void handleState() {
   for (int i = 0; i < TIMER_SOUND_COUNT; i++) json += String(i ? ",\"" : "\"") + appTimerSoundName(i) + "\"";
   json += "]}";
   json += ",\"radio\":{\"on\":" + String(appRadioOn() ? "true" : "false") + ",\"index\":" + String(c.radioIndex) + "}";
-  json += ",\"cast\":{\"state\":" + String((int)appCastState()) + ",\"title\":\"" + jsonEscape(appCastTitle()) + "\"}";
+  json += ",\"cast\":{\"state\":" + String((int)appCastState()) + ",\"title\":\"" + jsonEscape(appCastTitle()) + "\",\"source\":\"" + appCastSource() + "\"}";
   json += ",\"stations\":[";
   for (int i = 0; i < st.count; i++) {
     if (i) json += ',';
@@ -637,6 +637,23 @@ static void handleAgent() {
               String("{\"on\":") + (authAgentEnabled() ? "true" : "false") + ",\"token\":\"" + authAgentToken() + "\"}");
 }
 
+static bool validStreamUrl(const String& u) {
+  if (!(u.startsWith("http://") || u.startsWith("https://")) || u.length() < 12 || u.length() > 400) return false;
+  for (size_t i = 0; i < u.length(); i++)
+    if ((uint8_t)u[i] <= 0x20 || (uint8_t)u[i] >= 0x7F) return false;
+  return true;
+}
+
+static void handlePlay() {
+  if (!guard()) return;
+  String url = server.arg("url"), title = server.arg("title");
+  if (!validStreamUrl(url)) return server.send(400, "text/plain", "url must be http(s), printable, 12-400 chars");
+  if (title.length() > 64) title = title.substring(0, 64);
+  if (title.isEmpty()) title = url.substring(url.lastIndexOf('/') + 1).substring(0, 64);
+  if (!appCastPlay(url.c_str(), title.c_str(), false)) return server.send(409, "text/plain", "Alarm or timer is ringing");
+  ok();
+}
+
 static void handleScreen() {
   if (!guard()) return;
   if (!appShowScreen(server.arg("s"))) return server.send(400, "text/plain", "s must be clock, alarms, settings or radio");
@@ -759,6 +776,7 @@ void webBegin() {
     server.on("/api/dlna", HTTP_POST, handleDlna);
     server.on("/api/place", HTTP_POST, handlePlace);
     server.on("/api/screen", HTTP_POST, handleScreen);
+    server.on("/api/play", HTTP_POST, handlePlay);
     server.on("/api/agent", HTTP_POST, handleAgent);
     server.on("/api/ota", HTTP_POST, otaDoneHandler, otaChunk);
     server.on("/api/timer", HTTP_POST, handleTimer);

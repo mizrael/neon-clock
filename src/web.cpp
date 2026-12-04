@@ -81,23 +81,25 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 .cap{font-size:14px;color:var(--mut)}.ver{text-align:center;font-size:12px;color:var(--mut);margin-top:16px}
 .sws{display:flex;gap:14px;justify-content:center}.sws button{width:48px;height:48px;border-radius:50%;border:3px solid var(--line);padding:0}.sws button.act{border-color:var(--fg);box-shadow:0 0 10px var(--a1)}
 #pair{display:none;padding:30px 20px;text-align:center}#pair .t{text-align:center;width:100%;border-bottom:2px solid var(--a1);margin:20px 0}
+#tip{position:fixed;z-index:9;pointer-events:none;padding:6px 10px;border-radius:var(--rp);background:var(--bg);color:var(--fg);border:1.5px solid var(--a1);box-shadow:0 0 calc(10px*var(--gl)) var(--a1);font:700 13px var(--font);white-space:nowrap;display:none}
+[data-tip]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 </style>
 <header><div><div id=clk>--:--</div><div id=date></div></div><div class=hs><span id=wx></span><span id=nxt></span><span id=rad></span></div></header>
 <div id=pair><i data-i=lock style="color:#ff2a6d"></i><input id=pin class=t inputmode=numeric maxlength=4 placeholder="PIN" autocomplete=off><button class=pri id=pb>Pair</button></div>
-<div id=main style=display:none><nav><a href=#alarms data-i=bell></a><a href=#radio data-i=radio></a><a href=#voice data-i=mic></a><a href=#settings data-i=gear></a></nav>
-<main><div class=card id=ring><div class=row><button class=pri onclick="post('ring',{a:'snooze'})">Zz</button><button class=pri onclick="post('ring',{a:'stop'})" data-i=stop></button></div></div>
-<div class=tab id=t-alarms><div id=alarms></div><button class=pri id=addA><i data-i=plus></i>Alarm</button></div>
+<div id=main style=display:none><nav><a href=#alarms data-i=bell data-tip=Alarms></a><a href=#radio data-i=radio data-tip=Radio></a><a href=#voice data-i=mic data-tip=Voice></a><a href=#settings data-i=gear data-tip=Settings></a></nav>
+<main><div class=card id=ring><div class=row><button class=pri onclick="post('ring',{a:'snooze'})" data-tip=Snooze>Zz</button><button class=pri onclick="post('ring',{a:'stop'})" data-i=stop data-tip="Stop alarm"></button></div></div>
+<div class=tab id=t-alarms><div id=alarms></div><button class=pri id=addA data-tip="Add alarm"><i data-i=plus></i>Alarm</button></div>
 <div class=tab id=t-radio><div class=art data-i=radio></div><p id=st></p>
-<div class=tp><button class=ib onclick="post('radio',{a:'prev'})" data-i=prev></button><button class=pri id=pp></button><button class=ib onclick="post('radio',{a:'next'})" data-i=next></button></div>
-<div id=list></div><form id=sf class=row><input id=q class=in placeholder="Find station"><button class=ib data-i=search></button></form><div id=res></div>
-<form id=uf class=row><input id=uu class=in placeholder="http://stream" inputmode=url><button class=ib data-i=plus></button></form></div>
-<div class=tab id=t-voice><button class=mic id=talk data-i=mic></button><p id=vs></p><label class=fb><i data-i=upload></i>File<input type=file id=vf accept="audio/*" capture></label></div>
-<div class=tab id=t-settings><div class=card><div class=sl><i data-i=vol></i><input type=range id=vol min=1 max=10><b id=volv></b></div><div class=sl><i data-i=sun></i><input type=range id=bri min=1 max=5><b id=briv></b></div></div>
-<div class=card><div class=row><i data-i=note style="color:#ff2a6d"></i><span class="grow cap" id=cs></span><label class=ib><i data-i=upload></i><input type=file id=f accept=".mp3,.wav,audio/mpeg,audio/wav" hidden></label><button class="ib dim" id=csd data-i=trash></button></div></div>
-<div class=card><form id=wf class=row><i data-i=place style="color:#ff2a6d"></i><input id=wq class=in placeholder="City"><button class=ib data-i=search></button></form><div id=wr></div><div class=row><span class="grow cap" id=wp></span><span class=cap>&deg;C</span><label class=sw><input type=checkbox id=wu></label><span class=cap>&deg;F</span></div></div>
-<div class=card><form id=nf class=row><i data-i=lock style="color:#ff2a6d"></i><input id=np class=in inputmode=numeric maxlength=4 placeholder="New PIN" autocomplete=off><label class=sw><input type=checkbox id=pon></label><button class=ib data-i=check></button></form><div class=row><i data-i=cast style="color:#ff2a6d"></i><span class=grow></span><label class=sw><input type=checkbox id=dln></label></div></div>
-<div class=card><div class=sws id=sws><button data-t=0 style="background:linear-gradient(#0d0221 45%,#ff2a6d 46% 60%,#05d9e8 61%)"></button><button data-t=1 style="background:linear-gradient(#7a1f6e,#ff6b3d,#ffd23f)"></button><button data-t=2 style="background:repeating-linear-gradient(0deg,#000 0 3px,#ffb000 3px 4px)"></button><button data-t=3 style="background:linear-gradient(135deg,#f4f1ee 50%,#c8102e 50%)"></button></div></div>
-<p class=ver>v18</p></div></main></div>
+<div class=tp><button class=ib onclick="post('radio',{a:'prev'})" data-i=prev data-tip="Previous station"></button><button class=pri id=pp></button><button class=ib onclick="post('radio',{a:'next'})" data-i=next data-tip="Next station"></button></div>
+<div id=list></div><form id=sf class=row><input id=q class=in placeholder="Find station"><button class=ib data-i=search data-tip="Search stations"></button></form><div id=res></div>
+<form id=uf class=row><input id=uu class=in placeholder="http://stream" inputmode=url><button class=ib data-i=plus data-tip="Add stream"></button></form></div>
+<div class=tab id=t-voice><button class=mic id=talk data-i=mic title="Hold to talk" aria-label="Hold to talk"></button><p id=vs></p><label class=fb data-tip="Send audio file"><i data-i=upload></i>File<input type=file id=vf accept="audio/*" capture></label></div>
+<div class=tab id=t-settings><div class=card><div class=sl><i data-i=vol></i><input type=range id=vol title=Volume aria-label=Volume min=1 max=10><b id=volv></b></div><div class=sl><i data-i=sun></i><input type=range id=bri title=Brightness aria-label=Brightness min=1 max=5><b id=briv></b></div></div>
+<div class=card><div class=row><i data-i=note style="color:#ff2a6d"></i><span class="grow cap" id=cs></span><label class=ib data-tip="Upload alarm sound"><i data-i=upload></i><input type=file id=f accept=".mp3,.wav,audio/mpeg,audio/wav" hidden></label><button class="ib dim" id=csd data-i=trash data-tip="Delete sound"></button></div></div>
+<div class=card><form id=wf class=row><i data-i=place style="color:#ff2a6d"></i><input id=wq class=in placeholder="City"><button class=ib data-i=search data-tip="Find city"></button></form><div id=wr></div><div class=row><span class="grow cap" id=wp></span><span class=cap>&deg;C</span><label class=sw data-tip=Fahrenheit><input type=checkbox id=wu></label><span class=cap>&deg;F</span></div></div>
+<div class=card><form id=nf class=row><i data-i=lock style="color:#ff2a6d"></i><input id=np class=in inputmode=numeric maxlength=4 placeholder="New PIN" autocomplete=off><label class=sw data-tip="PIN on"><input type=checkbox id=pon></label><button class=ib data-i=check data-tip="Save PIN"></button></form><div class=row><i data-i=cast style="color:#ff2a6d"></i><span class=grow></span><label class=sw data-tip="DLNA casting"><input type=checkbox id=dln></label></div></div>
+<div class=card><div class=sws id=sws><button data-t=0 data-tip="Neon Night" style="background:linear-gradient(#0d0221 45%,#ff2a6d 46% 60%,#05d9e8 61%)"></button><button data-t=1 data-tip="Sunset Chrome" style="background:linear-gradient(#7a1f6e,#ff6b3d,#ffd23f)"></button><button data-t=2 data-tip=Terminal style="background:repeating-linear-gradient(0deg,#000 0 3px,#ffb000 3px 4px)"></button><button data-t=3 data-tip="Soft Cards" style="background:linear-gradient(135deg,#f4f1ee 50%,#c8102e 50%)"></button></div></div>
+<p class=ver>v19</p></div></main></div><div id=tip role=tooltip></div>
 <script>
 const IC={bell:'M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11a6 6 0 0 0-5-5.9V4a1 1 0 0 0-2 0v1.1A6 6 0 0 0 6 11v5l-2 2v1h16v-1z',
 radio:'M3 8l14-5 .7 1.9L8.6 8H21v13H3zm5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm6-5h5v-2h-5zm0 4h5v-2h-5z',
@@ -108,13 +110,23 @@ trash:'M9 3h6l1 2h4v2H4V5h4zm-3 6h12l-1 12H7z',vol:'M4 9h4l5-4v14l-5-4H4zm12.5 3
 rise:'M2 18h20v2H2zm10-8a6 6 0 0 1 6 6H6a6 6 0 0 1 6-6zM11 3h2v4h-2zM4.2 6.6l1.4-1.4 2.8 2.8-1.4 1.4zm15.6 0-2.8 2.8-1.4-1.4 2.8-2.8z',sun:'M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM11 1h2v4h-2zm0 18h2v4h-2zM1 11h4v2H1zm18 0h4v2h-4z',place:'M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z',lock:'M6 10V8a6 6 0 0 1 12 0v2h1v12H5V10zm2 0h8V8a4 4 0 0 0-8 0z',
 note:'M9 3v12.3A4 4 0 1 0 11 19V8h8V3z',upload:'M11 16V7.8L7.4 11.4 6 10l6-6 6 6-1.4 1.4L13 7.8V16zM5 18h14v2H5z',
 search:'M10 3a7 7 0 0 1 5.6 11.2l5.6 5.6-1.4 1.4-5.6-5.6A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z',cast:'M21 3H3a2 2 0 0 0-2 2v3h2V5h18v14h-7v2h7a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zM1 18v3h3a3 3 0 0 0-3-3zm0-4v2a5 5 0 0 1 5 5h2a7 7 0 0 0-7-7zm0-4v2a9 9 0 0 1 9 9h2A11 11 0 0 0 1 10z',check:'M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z'};
-const svg=k=>'<svg viewBox="0 0 24 24"><path d="'+IC[k]+'"/></svg>';const icons=r=>r.querySelectorAll('[data-i]').forEach(e=>e.insertAdjacentHTML('afterbegin',svg(e.dataset.i)));icons(document);
+function tip(e,t){e.dataset.tip=t;e.title=t;(e.matches('label')?e.querySelector('input'):e).setAttribute('aria-label',t)}
+function tips(r){r.querySelectorAll('[data-tip]').forEach(e=>tip(e,e.dataset.tip))}
+let tipT,tipH,tipped;function tipShow(e){const t=$('tip'),r=e.getBoundingClientRect();t.textContent=e.dataset.tip;t.style.display='block';
+t.style.left=Math.max(4,Math.min(innerWidth-t.offsetWidth-4,r.left+r.width/2-t.offsetWidth/2))+'px';t.style.top=(r.top>t.offsetHeight+10?r.top-t.offsetHeight-6:r.bottom+6)+'px';clearTimeout(tipH);tipH=setTimeout(tipHide,1800)}
+function tipHide(){$('tip').style.display='none'}
+addEventListener('pointerdown',e=>{const el=e.target.closest('[data-tip]');tipped=0;clearTimeout(tipT);if(el)tipT=setTimeout(()=>{tipped=1;tipShow(el)},500)});
+for(const k of['pointerup','pointercancel','scroll'])addEventListener(k,()=>clearTimeout(tipT),true);
+addEventListener('click',e=>{if(tipped){tipped=0;e.preventDefault();e.stopPropagation()}},true);
+addEventListener('contextmenu',e=>{if(e.target.closest('[data-tip]'))e.preventDefault()});
+addEventListener('focusin',e=>{const el=e.target.closest('[data-tip]');if(el&&e.target.matches(':focus-visible'))tipShow(el)});addEventListener('focusout',tipHide);
+const svg=k=>'<svg viewBox="0 0 24 24"><path d="'+IC[k]+'"/></svg>';const icons=r=>r.querySelectorAll('[data-i]').forEach(e=>e.insertAdjacentHTML('afterbegin',svg(e.dataset.i)));icons(document);tips(document);
 const $=id=>document.getElementById(id);let S,editing=0,editingPin=0;
 function tab(){const t=(location.hash||localStorage.tab||'#alarms').slice(1);localStorage.tab='#'+t;
 document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('on',e.id=='t-'+t));document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('act',a.hash=='#'+t))}
 onhashchange=tab;tab();
 function li(t,sub,ico,fn,cls){const l=document.createElement('div'),s=document.createElement('span'),b=document.createElement('button');l.className='li'+(cls?' '+cls:'');
-s.textContent=t;if(sub){const m=document.createElement('small');m.textContent=' '+sub;s.append(m)}b.className='ib'+(ico=='trash'?' dim':'');b.innerHTML=svg(ico);b.onclick=fn;l.append(s,b);return l}
+s.textContent=t;if(sub){const m=document.createElement('small');m.textContent=' '+sub;s.append(m)}b.className='ib'+(ico=='trash'?' dim':'');b.innerHTML=svg(ico);tip(b,{trash:'Remove station',plus:'Add station',check:'Use place'}[ico]);b.onclick=fn;l.append(s,b);return l}
 async function post(p,data){const r=await fetch('/api/'+p,{method:'POST',body:data instanceof FormData?data:new URLSearchParams(data)});
 if(r.status==401)return show(0);if(!r.ok)alert(await r.text());refresh()}
 function show(paired){$('pair').style.display=paired?'none':'block';$('main').style.display=paired?'block':'none'}
@@ -131,10 +143,10 @@ const nx=nextAlarm();$('nxt').innerHTML=nx?svg('bell')+(nx.toDateString()==new D
 const W=S.wx,U=c=>Math.round(W.f?c*9/5+32:c)+'\u00b0';$('wx').textContent=W.t==null?'':(W.code<=1?(W.day?'\u2600\ufe0f':'\ud83c\udf19'):W.code==2?'\u26c5':W.code==3?'\u2601\ufe0f':W.code<50?'\ud83c\udf2b\ufe0f':W.code<70||(W.code>=80&&W.code<83)?'\ud83c\udf27\ufe0f':W.code<87?'\u2744\ufe0f':'\u26c8\ufe0f')+' '+U(W.t)+' '+U(W.hi)+'/'+U(W.lo)+(W.age>3600?' \u00b7 '+Math.round(W.age/3600)+'h old':'');$('wp').textContent=W.place||'\u2014';$('wu').checked=W.f;
 $('rad').innerHTML=S.radio.on||S.cast.state>0?svg('radio'):'';
 const cast=S.cast.state>0;$('st').textContent=cast?'\u25b6 DLNA \u00b7 '+(S.cast.title||'cast')+(S.cast.state==3?' (paused)':''):(S.stations[S.radio.index]||{name:'-'}).name;
-const busy=S.radio.on||cast;$('pp').innerHTML=svg(busy?'stop':'play');$('pp').onclick=()=>post('radio',{a:busy?'stop':'play'});
+const busy=S.radio.on||cast;$('pp').innerHTML=svg(busy?'stop':'play');tip($('pp'),busy?'Stop':'Play');$('pp').onclick=()=>post('radio',{a:busy?'stop':'play'});
 for(const[k,v]of[['vol',S.volume],['bri',S.brightness]])if(document.activeElement!=$(k)){$(k).value=v;$(k+'v').textContent=v;fill($(k))}
 $('list').replaceChildren(...S.stations.map((s,i)=>{const cur=i==S.radio.index,on=cur&&S.radio.on,r=li(s.name,'','trash',()=>confirm('Remove '+s.name+'?')&&post('station/del',{i}),cur?'cur':''),b=document.createElement('button');
-b.className='ib';b.innerHTML=svg(on?'stop':'play');b.onclick=()=>post('radio',on?{a:'stop'}:{a:'select',i});r.prepend(b);return r}));
+b.className='ib';b.innerHTML=svg(on?'stop':'play');tip(b,on?'Stop':'Play station');b.onclick=()=>post('radio',on?{a:'stop'}:{a:'select',i});r.prepend(b);return r}));
 if(!editingPin)$('pon').checked=S.pinOn;$('dln').checked=S.dlna;$('cs').textContent=S.custom.size?S.custom.path+' \u00b7 '+Math.round(S.custom.size/1024)+' KB':'\u2014';$('csd').style.visibility=S.custom.size?'visible':'hidden'}
 for(const k of['vol','bri']){$(k).oninput=e=>{$(k+'v').textContent=e.target.value;fill(e.target)};$(k).onchange=e=>post(k=='vol'?'volume':'brightness',{v:e.target.value})}
 function setTheme(t){localStorage.th=t;document.documentElement.className='th'+t;document.querySelectorAll('#sws button').forEach(b=>b.classList.toggle('act',b.dataset.t==t))}
@@ -142,9 +154,9 @@ document.querySelectorAll('#sws button').forEach(b=>b.onclick=()=>{setTheme(b.da
 const DAYS='MTWTFSS';
 let saveChain=Promise.resolve(),saving=0;
 function alarmRow(a,i){const d=document.createElement('div');d.className='card'+(a.on?'':' off');
-d.innerHTML='<div class=row><input type=time class=t><label class=sw><input type=checkbox class=o></label></div>'+
+d.innerHTML='<div class=row><input type=time class=t><label class=sw data-tip="Alarm on"><input type=checkbox class=o></label></div>'+
 '<div class=days>'+[...DAYS].map((c,k)=>'<label><input type=checkbox class=d'+k+'>'+c+'</label>').join('')+'</div>'+
-'<div class=row><select class=s></select><label class=gn><input type=checkbox class=g>'+svg('rise')+'</label><button type=button class="ib p">'+svg('play')+'</button><button type=button class="ib dim dl">'+svg('trash')+'</button></div><div class=ok></div>';
+'<div class=row><select class=s aria-label="Alarm sound"></select><label class=gn data-tip="Gentle wake"><input type=checkbox class=g>'+svg('rise')+'</label><button type=button class="ib p" data-tip=Preview>'+svg('play')+'</button><button type=button class="ib dim dl" data-tip="Delete alarm">'+svg('trash')+'</button></div><div class=ok></div>';
 const q=c=>d.querySelector('.'+c);q('t').value=p2(a.h)+':'+p2(a.m);q('o').checked=a.on;q('g').checked=a.gentle;for(let k=0;k<7;k++)q('d'+k).checked=a.days>>k&1;
 q('s').replaceChildren(...S.sounds.map(o=>{const e=new Option(o.name,o.id);e.selected=o.id==a.sound;return e}));
 const mark=t=>q('ok').textContent=t;

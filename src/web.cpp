@@ -81,6 +81,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 .cap{font-size:14px;color:var(--mut)}.ver{text-align:center;font-size:12px;color:var(--mut);margin-top:16px}
 .sws{display:flex;gap:14px;justify-content:center}.sws button{width:48px;height:48px;border-radius:50%;border:3px solid var(--line);padding:0}.sws button.act{border-color:var(--fg);box-shadow:0 0 10px var(--a1)}
 #pair{display:none;padding:30px 20px;text-align:center}#pair .t{text-align:center;width:100%;border-bottom:2px solid var(--a1);margin:20px 0}
+.chips{display:flex;gap:8px;margin-top:10px}.chips button{flex:1;height:44px;border-radius:var(--rp);border:1.5px solid var(--line);background:none;color:var(--fg);font:700 15px var(--font)}.tmt{font:700 28px var(--font);color:var(--a1)}
 #tip{position:fixed;z-index:9;pointer-events:none;padding:6px 10px;border-radius:var(--rp);background:var(--bg);color:var(--fg);border:1.5px solid var(--a1);box-shadow:0 0 calc(10px*var(--gl)) var(--a1);font:700 13px var(--font);white-space:nowrap;display:none}
 [data-tip]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 </style>
@@ -88,7 +89,8 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 <div id=pair><i data-i=lock style="color:#ff2a6d"></i><input id=pin class=t inputmode=numeric maxlength=4 placeholder="PIN" autocomplete=off><button class=pri id=pb>Pair</button></div>
 <div id=main style=display:none><nav><a href=#alarms data-i=bell data-tip=Alarms></a><a href=#radio data-i=radio data-tip=Radio></a><a href=#voice data-i=mic data-tip=Voice></a><a href=#settings data-i=gear data-tip=Settings></a></nav>
 <main><div class=card id=ring><div class=row><button class=pri onclick="post('ring',{a:'snooze'})" data-tip=Snooze>Zz</button><button class=pri onclick="post('ring',{a:'stop'})" data-i=stop data-tip="Stop alarm"></button></div></div>
-<div class=tab id=t-alarms><div id=alarms></div><button class=pri id=addA data-tip="Add alarm"><i data-i=plus></i>Alarm</button></div>
+<div class=tab id=t-alarms><div class=card id=tmr><div class=row><i data-i=hourglass style="color:#ff2a6d"></i><b class="grow tmt" id=tt></b><button class=ib id=tpz></button><button class="ib dim" id=tcx data-i=close data-tip="Cancel timer"></button><button class=pri id=tst data-i=stop data-tip="Stop timer"></button></div>
+<div class=chips id=tpr><button onclick="post('timer',{a:'start',m:5})" data-tip="5 min timer">5</button><button onclick="post('timer',{a:'start',m:10})" data-tip="10 min timer">10</button><button onclick="post('timer',{a:'start',m:15})" data-tip="15 min timer">15</button><button onclick="post('timer',{a:'start',m:20})" data-tip="20 min timer">20</button><button onclick="post('timer',{a:'start',m:30})" data-tip="30 min timer">30</button><button onclick="post('timer',{a:'start',m:60})" data-tip="60 min timer">1h</button></div></div><div id=alarms></div><button class=pri id=addA data-tip="Add alarm"><i data-i=plus></i>Alarm</button></div>
 <div class=tab id=t-radio><div class=art data-i=radio></div><p id=st></p>
 <div class=tp><button class=ib onclick="post('radio',{a:'prev'})" data-i=prev data-tip="Previous station"></button><button class=pri id=pp></button><button class=ib onclick="post('radio',{a:'next'})" data-i=next data-tip="Next station"></button></div>
 <div id=list></div><form id=sf class=row><input id=q class=in placeholder="Find station"><button class=ib data-i=search data-tip="Search stations"></button></form><div id=res></div>
@@ -99,7 +101,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 <div class=card><form id=wf class=row><i data-i=place style="color:#ff2a6d"></i><input id=wq class=in placeholder="City"><button class=ib data-i=search data-tip="Find city"></button></form><div id=wr></div><div class=row><span class="grow cap" id=wp></span><span class=cap>&deg;C</span><label class=sw data-tip=Fahrenheit><input type=checkbox id=wu></label><span class=cap>&deg;F</span></div></div>
 <div class=card><form id=nf class=row><i data-i=lock style="color:#ff2a6d"></i><input id=np class=in inputmode=numeric maxlength=4 placeholder="New PIN" autocomplete=off><label class=sw data-tip="PIN on"><input type=checkbox id=pon></label><button class=ib data-i=check data-tip="Save PIN"></button></form><div class=row><i data-i=cast style="color:#ff2a6d"></i><span class=grow></span><label class=sw data-tip="DLNA casting"><input type=checkbox id=dln></label></div></div>
 <div class=card><div class=sws id=sws><button data-t=0 data-tip="Neon Night" style="background:linear-gradient(#0d0221 45%,#ff2a6d 46% 60%,#05d9e8 61%)"></button><button data-t=1 data-tip="Sunset Chrome" style="background:linear-gradient(#7a1f6e,#ff6b3d,#ffd23f)"></button><button data-t=2 data-tip=Terminal style="background:repeating-linear-gradient(0deg,#000 0 3px,#ffb000 3px 4px)"></button><button data-t=3 data-tip="Soft Cards" style="background:linear-gradient(135deg,#f4f1ee 50%,#c8102e 50%)"></button></div></div>
-<p class=ver>v19</p></div></main></div><div id=tip role=tooltip></div>
+<p class=ver>v20</p></div></main></div><div id=tip role=tooltip></div>
 <script>
 const IC={bell:'M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11a6 6 0 0 0-5-5.9V4a1 1 0 0 0-2 0v1.1A6 6 0 0 0 6 11v5l-2 2v1h16v-1z',
 radio:'M3 8l14-5 .7 1.9L8.6 8H21v13H3zm5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm6-5h5v-2h-5zm0 4h5v-2h-5z',
@@ -107,7 +109,7 @@ mic:'M12 15a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v7a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a
 gear:'M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7 7 0 0 0-1.7-1L15 3h-4l-.3 2.9a7 7 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7 7 0 0 0 1.7 1L11 21h4l.3-2.9a7 7 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z',
 play:'M7 4v16l13-8z',stop:'M6 6h12v12H6z',prev:'M6 5h2v14H6zm3 7 10 7V5z',next:'M16 5h2v14h-2zM5 19l10-7L5 5z',plus:'M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z',
 trash:'M9 3h6l1 2h4v2H4V5h4zm-3 6h12l-1 12H7z',vol:'M4 9h4l5-4v14l-5-4H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z',
-rise:'M2 18h20v2H2zm10-8a6 6 0 0 1 6 6H6a6 6 0 0 1 6-6zM11 3h2v4h-2zM4.2 6.6l1.4-1.4 2.8 2.8-1.4 1.4zm15.6 0-2.8 2.8-1.4-1.4 2.8-2.8z',sun:'M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM11 1h2v4h-2zm0 18h2v4h-2zM1 11h4v2H1zm18 0h4v2h-4z',place:'M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z',lock:'M6 10V8a6 6 0 0 1 12 0v2h1v12H5V10zm2 0h8V8a4 4 0 0 0-8 0z',
+rise:'M2 18h20v2H2zm10-8a6 6 0 0 1 6 6H6a6 6 0 0 1 6-6zM11 3h2v4h-2zM4.2 6.6l1.4-1.4 2.8 2.8-1.4 1.4zm15.6 0-2.8 2.8-1.4-1.4 2.8-2.8z',sun:'M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM11 1h2v4h-2zm0 18h2v4h-2zM1 11h4v2H1zm18 0h4v2h-4z',place:'M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z',hourglass:'M6 2h12v2h-1v3l-4 5 4 5v3h1v2H6v-2h1v-3l4-5-4-5V4H6zm3 2v2.3l3 3.7 3-3.7V4zm3 10-3 3.7V20h6v-2.3z',pause:'M6 5h4v14H6zm8 0h4v14h-4z',close:'M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z',lock:'M6 10V8a6 6 0 0 1 12 0v2h1v12H5V10zm2 0h8V8a4 4 0 0 0-8 0z',
 note:'M9 3v12.3A4 4 0 1 0 11 19V8h8V3z',upload:'M11 16V7.8L7.4 11.4 6 10l6-6 6 6-1.4 1.4L13 7.8V16zM5 18h14v2H5z',
 search:'M10 3a7 7 0 0 1 5.6 11.2l5.6 5.6-1.4 1.4-5.6-5.6A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z',cast:'M21 3H3a2 2 0 0 0-2 2v3h2V5h18v14h-7v2h7a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zM1 18v3h3a3 3 0 0 0-3-3zm0-4v2a5 5 0 0 1 5 5h2a7 7 0 0 0-7-7zm0-4v2a9 9 0 0 1 9 9h2A11 11 0 0 0 1 10z',check:'M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z'};
 function tip(e,t){e.dataset.tip=t;e.title=t;(e.matches('label')?e.querySelector('input'):e).setAttribute('aria-label',t)}
@@ -134,10 +136,15 @@ const p2=n=>String(n).padStart(2,'0');
 function fill(e){e.style.setProperty('--p',(e.value-e.min)/(e.max-e.min)*100+'%')}
 function nextAlarm(){const n=new Date();let best=null;for(const a of S.alarms){if(!a.on)continue;for(let d=0;d<8;d++){const t=new Date(n);t.setDate(n.getDate()+d);t.setHours(a.h,a.m,0,0);
 if(t<=n||(a.days&&!(a.days>>((t.getDay()+6)%7)&1)))continue;if(!best||t<best)best=t;break}}return best}
+let timerAt=0;function renderTimer(){if(!S)return;const T=S.timer,run=T.state==1,left=Math.max(0,T.left-(run?Math.floor((Date.now()-timerAt)/1000):0));
+$('tt').textContent=T.state==0?'':T.state==3?'00:00':p2(Math.floor(left/60))+':'+p2(left%60);$('tt').style.opacity=T.state==2?.5:1;$('tpr').style.display=T.state?'none':'flex';
+for(const k of['tpz','tcx'])$(k).style.display=run||T.state==2?'grid':'none';$('tst').style.display=T.state==3?'grid':'none';
+$('tpz').innerHTML=svg(run?'pause':'play');tip($('tpz'),run?'Pause timer':'Resume timer');$('tpz').onclick=()=>post('timer',{a:run?'pause':'resume'})}
+setInterval(renderTimer,1000);$('tcx').onclick=()=>post('timer',{a:'cancel'});$('tst').onclick=()=>post('timer',{a:'stop'});
 function tick(){const n=new Date();$('clk').textContent=p2(n.getHours())+':'+p2(n.getMinutes());$('date').textContent=n.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})}
 tick();setInterval(tick,5000);
 async function refresh(){const r=await fetch('/api/state');if(r.status==401)return show(0);show(1);S=await r.json();
-$('ring').style.display=S.ringing?'block':'none';setTheme(S.theme);
+$('ring').style.display=S.ringing?'block':'none';timerAt=Date.now();renderTimer();setTheme(S.theme);
 if(!editing){$('alarms').replaceChildren(...S.alarms.map(alarmRow));$('addA').style.display=S.alarms.length<6?'flex':'none'}
 const nx=nextAlarm();$('nxt').innerHTML=nx?svg('bell')+(nx.toDateString()==new Date().toDateString()?'':nx.toLocaleDateString(undefined,{weekday:'short'})+' ')+p2(nx.getHours())+':'+p2(nx.getMinutes()):'';
 const W=S.wx,U=c=>Math.round(W.f?c*9/5+32:c)+'\u00b0';$('wx').textContent=W.t==null?'':(W.code<=1?(W.day?'\u2600\ufe0f':'\ud83c\udf19'):W.code==2?'\u26c5':W.code==3?'\u2601\ufe0f':W.code<50?'\ud83c\udf2b\ufe0f':W.code<70||(W.code>=80&&W.code<83)?'\ud83c\udf27\ufe0f':W.code<87?'\u2744\ufe0f':'\u26c8\ufe0f')+' '+U(W.t)+' '+U(W.hi)+'/'+U(W.lo)+(W.age>3600?' \u00b7 '+Math.round(W.age/3600)+'h old':'');$('wp').textContent=W.place||'\u2014';$('wu').checked=W.f;
@@ -445,6 +452,7 @@ static void handleState() {
   json += "},\"heap\":" + String(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)) + ",\"heapMin\":" +
           String(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
   json += ",\"ringing\":" + String(appRinging() ? "true" : "false");
+  json += ",\"timer\":{\"state\":" + String(appTimerState()) + ",\"left\":" + String(appTimerLeft()) + "}";
   json += ",\"radio\":{\"on\":" + String(appRadioOn() ? "true" : "false") + ",\"index\":" + String(c.radioIndex) + "}";
   json += ",\"cast\":{\"state\":" + String((int)appCastState()) + ",\"title\":\"" + jsonEscape(appCastTitle()) + "\"}";
   json += ",\"stations\":[";
@@ -537,6 +545,13 @@ static void handlePlace() {
   if (!floatArg("lat", -90, 90, lat) || !floatArg("lon", -180, 180, lon) || !printable)
     return server.send(400, "text/plain", "Bad place");
   appSetPlace(lat, lon, name.c_str());
+  ok();
+}
+
+static void handleTimer() {
+  if (!guard()) return;
+  long m = server.arg("m").toInt();
+  if (!appTimer(server.arg("a"), m)) return server.send(400, "text/plain", "Bad timer action");
   ok();
 }
 
@@ -662,6 +677,7 @@ void webBegin() {
     server.on("/api/dlna", HTTP_POST, handleDlna);
     server.on("/api/place", HTTP_POST, handlePlace);
     server.on("/api/screen", HTTP_POST, handleScreen);
+    server.on("/api/timer", HTTP_POST, handleTimer);
     server.on("/api/screenshot", HTTP_GET, handleScreenshot);
     server.on("/api/units", HTTP_POST, [] { handleLevel(appSetUnits, 0, 1); });
     server.on("/api/theme", HTTP_POST, [] { handleLevel(appSetTheme, 0, THEME_COUNT - 1); });

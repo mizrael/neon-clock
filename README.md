@@ -11,6 +11,7 @@ Synthwave alarm clock and internet radio on a MCUFRIEND 2.4" 8-bit parallel TFT 
 - Up to 6 alarms, each with its own weekdays (none = once) and sound
 - Gentle wake-up per alarm: 60 s volume fade-in with a sunrise on screen
 - Snooze 9 min or stop, from the clock or the phone
+- Kitchen timer: 5/10/15/20/30 min or 1 h presets, ±1 min, pause, chime at zero
 
 **Sounds and voice**
 - Alarm sounds: Beep, Chime, Rising, an uploaded MP3/WAV, or a radio station
@@ -41,9 +42,9 @@ Synthwave alarm clock and internet radio on a MCUFRIEND 2.4" 8-bit parallel TFT 
 
 Device frames are read back from the panel's RAM (`GET /api/screenshot`); web shots are the real page. Network name, IP, PIN and city are masked.
 
-| Clock | Alarms | Settings | Radio |
-|---|---|---|---|
-| ![Clock face](docs/screenshots/device-clock.png) | ![Alarm list](docs/screenshots/device-alarms.png) | ![Settings](docs/screenshots/device-settings.png) | ![Radio](docs/screenshots/device-radio.png) |
+| Clock | Alarms | Settings | Radio | Timer |
+|---|---|---|---|---|
+| ![Clock face](docs/screenshots/device-clock.png) | ![Alarm list](docs/screenshots/device-alarms.png) | ![Settings](docs/screenshots/device-settings.png) | ![Radio](docs/screenshots/device-radio.png) | ![Timer](docs/screenshots/device-timer.png) |
 
 | Web alarms | Web radio | Web settings |
 |---|---|---|
@@ -69,7 +70,7 @@ The bus runs at 8 MHz; keep the jumpers short (see [docs/notes/display.md](docs/
 ## Setup
 
 1. Flash (below). The clock shows a QR code: scan it with your phone, pick your network and enter its password.
-2. Gear (top-right) opens Settings; bell (top-left) lists alarms; radio (top-centre) plays stations.
+2. Top bar, left to right: bell (alarms), hourglass (timer), radio, gear (Settings).
 3. On your phone, open the address shown in Settings and enter the PIN shown next to it (default 0000). The PIN reset button in Settings sets it back to 0000.
 4. In the web Settings tab, search your city for weather and pick a theme.
 

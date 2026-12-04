@@ -75,6 +75,12 @@ static float synthSample() {
       gain = expf(-3 * t);
       break;
     }
+    case Synth::Timer: {
+      uint32_t c = ms % 1200;
+      freq = c < 200 ? 1319 : 1047;
+      gain = c < 400 ? expf(-12 * (c % 200) / 1000.0f) : 0;
+      break;
+    }
     case Synth::Rising:
       freq = 880;
       gain = (ms % 800) < 400 ? min(1.0f, 0.1f + ms / 30000.0f * 0.9f) : 0;

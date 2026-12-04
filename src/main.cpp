@@ -23,7 +23,14 @@
 static LGFX lcd;
 static LGFX_Sprite face(&lcd);
 
-enum class Screen { Clock, Settings, AlarmList, AlarmEdit, Ringing, Radio, Error };
+enum class Screen { Clock, Settings, AlarmList, AlarmEdit, Ringing, Radio, Timer, TimerRing, Error };
+enum class TimerState : uint8_t { Off, Running, Paused, Ringing };
+static TimerState timerState;
+static uint32_t kitchenEnd, timerLeft, timerRingStart, timerShown;
+static bool timerBadge;
+static const uint16_t TIMER_PRESETS[] = {5, 10, 15, 20, 30, 60};
+static const char* const TIMER_LABELS[] = {"5", "10", "15", "20", "30", "1h"};
+static const uint32_t TIMER_RING_MS = 120000, TIMER_MAX_MS = 99 * 60000UL + 59000;
 static Screen screen;
 static Config cfg;
 static AlarmList alarms;
@@ -113,7 +120,14 @@ static ui::Button soundBtn() {
   return {10, 188, 96, 50, icon, TFT_CYAN};
 }
 static ui::Button gentleBtn() { return {262, 36, 54, 48, ui::sunriseIcon, (uint16_t)(editAlarm.gentle ? TFT_YELLOW : TFT_DARKGREY)}; }
-static ui::Button radioBtn() { return {132, 0, 56, 56, ui::radioIcon, (uint16_t)(radioOn || castOn ? TFT_GREEN : TFT_LIGHTGREY)}; }
+static ui::Button timerBtn() { return {88, 0, 56, 56, ui::hourglassIcon, (uint16_t)(timerState != TimerState::Off ? TFT_YELLOW : TFT_LIGHTGREY)}; }
+static ui::Button timerPauseBtn() { return {115, 112, 90, 56, timerState == TimerState::Paused ? ui::playIcon : ui::pauseIcon, TFT_CYAN}; }
+static const ui::Button timerMinusBtn{10, 112, 90, 56, ui::minusIcon, TFT_WHITE};
+static const ui::Button timerPlusBtn{220, 112, 90, 56, ui::plusIcon, TFT_WHITE};
+static const ui::Button timerBackBtn{10, 190, 120, 46, ui::backIcon, TFT_WHITE};
+static const ui::Button timerCancelBtn{190, 190, 120, 46, ui::closeIcon, TFT_RED};
+static const ui::Button timerStopBtn{60, 140, 200, 90, ui::closeIcon, TFT_RED};
+static ui::Button radioBtn() { return {176, 0, 56, 56, ui::radioIcon, (uint16_t)(radioOn || castOn ? TFT_GREEN : TFT_LIGHTGREY)}; }
 static ui::Button playBtn() { return {115, 110, 90, 64, radioOn || castOn ? ui::stopIcon : ui::playIcon, TFT_GREEN}; }
 
 static bool pinIsDefault() { return authEnabled() && authPin() == "0000"; }
@@ -258,8 +272,10 @@ static void showClock() {
   clockFloor(0, lcd.width());
   bellBtn().draw(lcd);
   radioBtn().draw(lcd);
+  timerBtn().draw(lcd);
   gearBtn.draw(lcd);
   lastNextMinute = -1;
+  timerBadge = true;
 }
 
 static void showError() {
@@ -620,6 +636,7 @@ static void drawRinging() {
 }
 
 static void startRinging(time_t now, int index) {
+  if (timerState == TimerState::Ringing) timerState = TimerState::Off;
   screen = Screen::Ringing;
   ringingIndex = index;
   int8_t sound = SOUND_BEEP;
@@ -720,6 +737,31 @@ static void drawClock(const struct tm& now) {
   face.pushSprite(0, FACE_Y);
 }
 
+static uint32_t timerRemaining() {
+  if (timerState == TimerState::Paused) return timerLeft;
+  if (timerState != TimerState::Running) return 0;
+  int32_t left = kitchenEnd - millis();
+  return left > 0 ? left : 0;
+}
+
+static void formatTimer(char* buf, size_t n) {
+  uint32_t s = (timerRemaining() + 999) / 1000;
+  snprintf(buf, n, "%02lu:%02lu", (unsigned long)(s / 60), (unsigned long)(s % 60));
+}
+
+static void drawTimerBadge() {
+  bool on = timerState == TimerState::Running || timerState == TimerState::Paused;
+  if (!on && !timerBadge) return;
+  timerBadge = on;
+  clockFloor(0, 94);
+  if (!on) return;
+  char buf[8];
+  formatTimer(buf, sizeof buf);
+  uint16_t c = timerState == TimerState::Paused ? TFT_DARKGREY : TFT_YELLOW;
+  ui::hourglassIcon(lcd, 12, 218, ui::dim(c));
+  ui::smallLabel(lcd, buf, 26, 218, middle_left, c);
+}
+
 static void tickClock(time_t t) {
   if (t == lastDrawn) return;
   lastDrawn = t;
@@ -730,7 +772,91 @@ static void tickClock(time_t t) {
     lastNextMinute = now.tm_min;
     drawNextAlarm(t);
   }
+  drawTimerBadge();
 }
+
+static void drawTimerDigits(bool force) {
+  uint32_t s = (timerRemaining() + 999) / 1000;
+  if (!force && s == timerShown) return;
+  timerShown = s;
+  char buf[8];
+  formatTimer(buf, sizeof buf);
+  ui::clearRect(lcd, 0, 30, lcd.width(), 72);
+  ui::bigLabel(lcd, buf, 160, 66, timerState == TimerState::Paused ? TFT_DARKGREY : TFT_YELLOW);
+}
+
+static void showTimer() {
+  screen = Screen::Timer;
+  ui::clear(lcd);
+  if (timerState == TimerState::Off) {
+    ui::hourglassIcon(lcd, 160, 24, ui::dim(TFT_YELLOW));
+    for (int i = 0; i < 6; i++) ui::textButton(lcd, 10 + (i % 3) * 102, 50 + (i / 3) * 66, 96, 58, TIMER_LABELS[i], TFT_CYAN);
+  } else {
+    ui::hourglassIcon(lcd, 160, 16, ui::dim(TFT_YELLOW));
+    timerMinusBtn.draw(lcd);
+    timerPauseBtn().draw(lcd);
+    timerPlusBtn.draw(lcd);
+    timerCancelBtn.draw(lcd);
+    drawTimerDigits(true);
+  }
+  timerBackBtn.draw(lcd);
+}
+
+static void timerStart(uint32_t minutes) {
+  timerState = TimerState::Running;
+  kitchenEnd = millis() + minutes * 60000;
+}
+
+static void timerSetPaused(bool pause) {
+  if (pause && timerState == TimerState::Running) {
+    timerLeft = timerRemaining();
+    timerState = TimerState::Paused;
+  } else if (!pause && timerState == TimerState::Paused) {
+    kitchenEnd = millis() + timerLeft;
+    timerState = TimerState::Running;
+  }
+}
+
+static void timerAdjust(int32_t ms) {
+  uint32_t left = constrain((int32_t)timerRemaining() + ms, 1000, (int32_t)TIMER_MAX_MS);
+  if (timerState == TimerState::Running) kitchenEnd = millis() + left;
+  else if (timerState == TimerState::Paused) timerLeft = left;
+}
+
+static void drawTimerRing() {
+  const ui::Theme& th = ui::theme();
+  lcd.fillScreen(ui::scale(th.ringBg));
+  ui::hourglassIcon(lcd, 160, 30, ui::scale(th.ringDigits));
+  lcd.setFont(&fonts::Font7);
+  lcd.setTextDatum(middle_center);
+  glowText(lcd, "00:00", 160, 88, th.ringGlow, 2);
+  lcd.setTextColor(ui::scale(th.ringDigits));
+  lcd.drawString("00:00", 160, 88);
+  lcd.fillRoundRect(timerStopBtn.x, timerStopBtn.y, timerStopBtn.w, timerStopBtn.h, th.square ? 0 : 10, ui::scale(th.stopFill));
+  ui::closeIcon(lcd, 160, 185, ui::scale(th.stopIcon));
+}
+
+static void startTimerRing() {
+  timerState = TimerState::Ringing;
+  timerRingStart = millis();
+  screen = Screen::TimerRing;
+  radioOn = false;
+  previewUntil = 0;
+  voiceStart = 0;
+  voiceResumeRadio = false;
+  dropCast();
+  audioSetVolume(cfg.volume, VOLUME_MAX);
+  audioSynth(Synth::Timer);
+  drawTimerRing();
+}
+
+static void stopTimerRing() {
+  timerState = TimerState::Off;
+  audioStop();
+  showClock();
+}
+
+static bool anyRinging() { return screen == Screen::Ringing || screen == Screen::TimerRing; }
 
 static void step(uint8_t& v, int delta, int lo, int hi) { v = v + delta < lo ? hi : v + delta > hi ? lo : v + delta; }
 
@@ -799,6 +925,32 @@ static void handleTap(int x, int y) {
       if (gearBtn.hit(x, y)) openSettings();
       else if (bellBtn().hit(x, y)) showAlarmList();
       else if (radioBtn().hit(x, y)) showRadio();
+      else if (timerBtn().hit(x, y)) showTimer();
+      break;
+    case Screen::Timer:
+      if (timerBackBtn.hit(x, y)) return showClock();
+      if (timerState == TimerState::Off) {
+        for (int i = 0; i < 6; i++) {
+          int bx = 10 + (i % 3) * 102, by = 50 + (i / 3) * 66;
+          if (x >= bx && x < bx + 96 && y >= by && y < by + 58) {
+            timerStart(TIMER_PRESETS[i]);
+            return showTimer();
+          }
+        }
+      } else if (timerCancelBtn.hit(x, y)) {
+        timerState = TimerState::Off;
+        showTimer();
+      } else if (timerPauseBtn().hit(x, y)) {
+        timerSetPaused(timerState == TimerState::Running);
+        timerPauseBtn().draw(lcd);
+        drawTimerDigits(true);
+      } else if (timerMinusBtn.hit(x, y) || timerPlusBtn.hit(x, y)) {
+        timerAdjust(timerPlusBtn.hit(x, y) ? 60000 : -60000);
+        drawTimerDigits(true);
+      }
+      break;
+    case Screen::TimerRing:
+      if (timerStopBtn.hit(x, y)) stopTimerRing();
       break;
     case Screen::Settings:
       settingsTap(x, y);
@@ -927,6 +1079,9 @@ void loop() {
     int due = alarmClock.due(alarms, t);
     if (due >= 0) startRinging(t, due);
   }
+  if (timerState == TimerState::Running && timerRemaining() == 0 && !anyRinging()) startTimerRing();
+  if (screen == Screen::TimerRing && millis() - timerRingStart > TIMER_RING_MS) stopTimerRing();
+  if (screen == Screen::Timer && timerState != TimerState::Off) drawTimerDigits(false);
 
   webLoop();
   if (castOn && !castPaused) {
@@ -972,7 +1127,7 @@ void loop() {
     pinFlashUntil = 0;
     if (screen == Screen::Settings) showSettings();
   }
-  weatherLoop(screen != Screen::Ringing);
+  weatherLoop(!anyRinging());
   if (weatherTake()) lastDrawn = 0;
   uint32_t until = millis() + 50;
   do {
@@ -988,6 +1143,8 @@ static void refreshScreen() {
     case Screen::AlarmList: return showAlarmList();
     case Screen::AlarmEdit: return drawAlarmEdit();
     case Screen::Radio: return showRadio();
+    case Screen::Timer: return showTimer();
+    case Screen::TimerRing: return drawTimerRing();
     default: return;
   }
 }
@@ -1014,7 +1171,7 @@ bool appDeleteAlarm(int index) {
 }
 
 void appPreview(int8_t sound) {
-  if (screen == Screen::Ringing) return;
+  if (anyRinging()) return;
   radioOn = false;
   startSound(sound);
   previewUntil = millis() + PREVIEW_MS;
@@ -1036,7 +1193,7 @@ void appSetBrightness(uint8_t level) {
 }
 
 void appRadioPlay(bool on) {
-  if (screen == Screen::Ringing) return;
+  if (anyRinging()) return;
   previewUntil = 0;
   on ? playRadio() : stopRadio();
   if (screen == Screen::Radio || screen == Screen::Clock) refreshScreen();
@@ -1073,7 +1230,7 @@ void appPinChanged() {
 }
 
 void appPlayVoice(const char* path) {
-  if (screen == Screen::Ringing) return appVoiceStatus("Alarm is ringing");
+  if (anyRinging()) return appVoiceStatus("Alarm is ringing");
   previewUntil = 0;
   if (!voiceStart) {
     voiceResumeRadio = radioOn;
@@ -1122,12 +1279,26 @@ void appSetUnits(uint8_t fahrenheit) {
   lastDrawn = 0;
 }
 
+bool appTimer(const String& action, long minutes) {
+  if (action == "start" && minutes >= 1 && minutes <= 99 && timerState != TimerState::Ringing) timerStart(minutes);
+  else if (action == "pause" || action == "resume") timerSetPaused(action == "pause");
+  else if (action == "cancel" && timerState != TimerState::Ringing) timerState = TimerState::Off;
+  else if (action == "stop" && timerState == TimerState::Ringing) return stopTimerRing(), true;
+  else return false;
+  if (screen == Screen::Timer) showTimer();
+  return true;
+}
+
+uint8_t appTimerState() { return (uint8_t)timerState; }
+uint32_t appTimerLeft() { return (timerRemaining() + 999) / 1000; }
+
 bool appShowScreen(const String& name) {
-  if (screen == Screen::Ringing) return false;
+  if (anyRinging()) return false;
   if (name == "clock") showClock();
   else if (name == "alarms") showAlarmList();
   else if (name == "settings") openSettings();
   else if (name == "radio") showRadio();
+  else if (name == "timer") showTimer();
   else return false;
   return true;
 }
@@ -1144,7 +1315,7 @@ void appSetDlna(bool on) {
 }
 
 void appRadioSelect(int index) {
-  if (screen == Screen::Ringing || index < 0 || index >= stations.count) return;
+  if (anyRinging() || index < 0 || index >= stations.count) return;
   cfg.radioIndex = index;
   saveConfig(cfg);
   previewUntil = 0;
@@ -1153,7 +1324,7 @@ void appRadioSelect(int index) {
 }
 
 bool appCastPlay(const char* url, const char* title) {
-  if (screen == Screen::Ringing) return false;
+  if (anyRinging()) return false;
   previewUntil = 0;
   voiceStart = 0;
   voiceResumeRadio = false;

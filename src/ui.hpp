@@ -259,6 +259,18 @@ inline void weatherIcon(lgfx::LovyanGFX& lcd, int cx, int cy, int code, bool day
   }
 }
 
+inline void hourglassIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
+  lcd.fillRect(cx - 9, cy - 13, 19, 3, c);
+  lcd.fillRect(cx - 9, cy + 11, 19, 3, c);
+  lcd.fillTriangle(cx - 7, cy - 10, cx + 7, cy - 10, cx, cy, c);
+  lcd.fillTriangle(cx - 7, cy + 10, cx + 7, cy + 10, cx, cy, c);
+}
+
+inline void pauseIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
+  lcd.fillRect(cx - 9, cy - 11, 6, 22, c);
+  lcd.fillRect(cx + 3, cy - 11, 6, 22, c);
+}
+
 inline void upIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) { lcd.fillTriangle(cx - 11, cy + 6, cx + 11, cy + 6, cx, cy - 7, c); }
 
 inline void downIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) { lcd.fillTriangle(cx - 11, cy - 6, cx + 11, cy - 6, cx, cy + 7, c); }
@@ -310,6 +322,17 @@ struct Button {
 
   bool hit(int px, int py) const { return px >= x && px < x + w && py >= y && py < y + h; }
 };
+
+inline void textButton(lgfx::LovyanGFX& lcd, int x, int y, int w, int h, const char* text, uint16_t color) {
+  int r = theme().square ? 0 : 8;
+  lcd.fillRoundRect(x, y, w, h, r, buttonBg());
+  lcd.drawRoundRect(x, y, w, h, r, dim(color));
+  if (theme().square) lcd.drawRect(x + 1, y + 1, w - 2, h - 2, dim(color));
+  lcd.setFont(&fonts::FreeSansBold12pt7b);
+  lcd.setTextDatum(middle_center);
+  lcd.setTextColor(dim(color));
+  lcd.drawString(text, x + w / 2, y + h / 2);
+}
 
 inline void label(lgfx::LovyanGFX& lcd, const char* text, int x, int y, textdatum_t datum = middle_center) {
   lcd.setFont(&fonts::FreeSans12pt7b);

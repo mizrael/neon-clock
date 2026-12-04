@@ -5,6 +5,7 @@
 #include <WiFiClientSecure.h>
 
 #include "app.hpp"
+#include "webhook.hpp"
 
 static const char* ROOTS =
 "-----BEGIN CERTIFICATE-----\n"
@@ -104,7 +105,7 @@ static void task(void*) {
 
 void weatherLoop(bool allowed) {
   const Config& c = appConfig();
-  if (busy || !allowed || !c.place[0] || WiFi.status() != WL_CONNECTED) return;
+  if (busy || hookBusy() || !allowed || !c.place[0] || WiFi.status() != WL_CONNECTED) return;
   if (tried && millis() - lastTry < (lastOk ? OK_MS : RETRY_MS)) return;
   tried = true;
   lastTry = millis();
@@ -129,3 +130,5 @@ bool weatherTake() {
 }
 
 const Weather& weatherNow() { return cur; }
+
+bool weatherBusy() { return busy; }

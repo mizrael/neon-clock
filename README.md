@@ -32,6 +32,7 @@ Synthwave alarm clock and internet radio on a MCUFRIEND 2.4" 8-bit parallel TFT 
 - 4-digit PIN pairing (default 0000, can be changed or turned off)
 - Optional agent token (Bearer) for scripts, OTA and AI agents; off by default, regenerable
 - MCP server at `/mcp` so AI assistants can check status, set timers and alarms, play radio or a URL, and read the weather
+- Event webhook (alarm, snooze, timer, radio) to any http(s) URL, ntfy-ready
 
 **Themes**
 - Neon Night, Sunset Chrome and Terminal on the clock and the web page; Soft Cards on the web
@@ -129,6 +130,12 @@ Claude Desktop, through the `mcp-remote` bridge:
 ```
 
 Then ask, for example, "set a 12 minute timer on the clock" or "play the synthwave station". Anyone with the token can control the clock; regenerate it in Settings to revoke.
+
+## Notifications (webhook)
+
+In web Settings, enter a webhook URL, switch it on and press ▶ to send a test. The clock POSTs `{"event","time","detail"}` JSON for `alarm_ringing`, `alarm_stopped`, `alarm_snoozed`, `timer_done`, `radio_started` and `radio_stopped`.
+
+For phone push notifications with [ntfy](https://ntfy.sh), use `https://ntfy.sh/<a-long-random-topic>` and subscribe to the same topic in the ntfy app. The topic name is the only secret, so make it hard to guess.
 
 ## Flash
 

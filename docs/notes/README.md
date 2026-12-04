@@ -13,4 +13,5 @@
 - [weather](weather.md): Open-Meteo fetch, TLS roots, schedule, location and units
 - [ota](ota.md): over-the-air updates, rollback, upload script
 - [mcp](mcp.md): MCP server for AI agents, auth, tools
+- [webhook](webhook.md): event webhooks, payload, TLS bundle, ntfy
 - [enclosure](enclosure.md): retro TV case model, print settings, assembly, TFT mount, print feedback

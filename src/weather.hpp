@@ -12,5 +12,6 @@ struct Weather {
 
 void weatherLoop(bool allowed);
 void weatherRefresh();
+bool weatherBusy();
 bool weatherTake();
 const Weather& weatherNow();

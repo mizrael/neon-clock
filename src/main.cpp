@@ -17,6 +17,7 @@
 #include "touch.hpp"
 #include "ui.hpp"
 #include "weather.hpp"
+#include "webhook.hpp"
 #include "web.hpp"
 #include "wifi_setup.hpp"
 
@@ -573,15 +574,24 @@ static void playRadio() {
   dropCast();
   const Station* s = station(cfg.radioIndex);
   radioOn = s != nullptr;
-  if (s) audioPlay(s->url);
-  else audioStop();
+  if (s) {
+    audioPlay(s->url);
+    hookEvent("radio_started", s->name);
+  } else {
+    audioStop();
+  }
+}
+
+static void radioHalted(const char* why) {
+  if (radioOn) hookEvent("radio_stopped", why);
+  radioOn = false;
 }
 
 static void stopRadio() {
   voiceStart = 0;
   voiceResumeRadio = false;
   dropCast();
-  radioOn = false;
+  radioHalted("stopped");
   audioStop();
 }
 
@@ -660,7 +670,7 @@ static void startRinging(time_t now, int index) {
   ringStart = now;
   ringGentle = gentle && cfg.volume > 1;
   ringMs = ringDrawn = millis();
-  radioOn = false;
+  radioHalted("alarm");
   previewUntil = 0;
   voiceStart = 0;
   voiceResumeRadio = false;
@@ -670,6 +680,7 @@ static void startRinging(time_t now, int index) {
   struct tm t;
   localtime_r(&now, &t);
   strftime(ringLabel, sizeof ringLabel, "%H:%M", &t);
+  hookEvent("alarm_ringing", ringLabel);
   drawRinging();
 }
 
@@ -686,7 +697,8 @@ static void fadeTick() {
   drawSunrise(ms);
 }
 
-static void endRinging() {
+static void endRinging(const char* event, const char* detail = "") {
+  hookEvent(event, detail);
   audioStop();
   ringGentle = false;
   audioSetVolume(cfg.volume, VOLUME_MAX);
@@ -694,7 +706,7 @@ static void endRinging() {
 }
 
 static void ring() {
-  if (time(nullptr) - ringStart > RING_SECONDS) return endRinging();
+  if (time(nullptr) - ringStart > RING_SECONDS) return endRinging("alarm_stopped", "timeout");
   if (ringGentle) fadeTick();
   if (!ringStreamed) return;
   if (audioPlaying()) lastHeard = millis();
@@ -879,7 +891,8 @@ static void startTimerRing() {
   timerState = TimerState::Ringing;
   timerRingStart = millis();
   screen = Screen::TimerRing;
-  radioOn = false;
+  radioHalted("timer");
+  hookEvent("timer_done");
   previewUntil = 0;
   voiceStart = 0;
   voiceResumeRadio = false;
@@ -1049,7 +1062,7 @@ static void handleTap(int x, int y) {
       } else if (soundBtn().hit(x, y)) {
         editAlarm.sound = nextSound(editAlarm.sound);
         drawAlarmSound();
-        radioOn = false;
+        radioHalted("preview");
         startSound(editAlarm.sound);
         previewUntil = millis() + PREVIEW_MS;
       } else if (editIndex >= 0 && trashBtn().hit(x, y)) {
@@ -1073,10 +1086,10 @@ static void handleTap(int x, int y) {
     case Screen::Ringing:
       if (snoozeBtn.hit(x, y)) {
         alarmClock.snooze(ringingIndex, time(nullptr));
-        endRinging();
+        endRinging("alarm_snoozed", "device");
       } else if (stopBtn.hit(x, y)) {
         alarmClock.cancel();
-        endRinging();
+        endRinging("alarm_stopped", "device");
       }
       break;
     case Screen::Radio:
@@ -1119,6 +1132,7 @@ void setup() {
   loadAlarms(alarms, cfg);
   loadStations(stations);
   authBegin();
+  hookBegin();
   soundsBegin();
   ui::brightness() = cfg.brightness;
   ui::themeIndex() = cfg.theme;
@@ -1210,6 +1224,7 @@ void loop() {
     if (screen == Screen::Settings) showSettings();
   }
   confirmFirmware();
+  hookLoop(screen != Screen::Updating);
   weatherLoop(!anyRinging() && screen != Screen::Updating);
   if (weatherTake()) lastDrawn = 0;
   uint32_t until = millis() + 50;
@@ -1256,7 +1271,7 @@ bool appDeleteAlarm(int index) {
 
 void appPreview(int8_t sound) {
   if (anyRinging()) return;
-  radioOn = false;
+  radioHalted("preview");
   startSound(sound);
   previewUntil = millis() + PREVIEW_MS;
   if (screen == Screen::Radio || screen == Screen::Clock) refreshScreen();
@@ -1290,7 +1305,7 @@ void appRadioStep(int delta) {
 void appRing(bool snooze) {
   if (screen != Screen::Ringing) return;
   snooze ? alarmClock.snooze(ringingIndex, time(nullptr)) : alarmClock.cancel();
-  endRinging();
+  endRinging(snooze ? "alarm_snoozed" : "alarm_stopped", "remote");
 }
 
 bool appAddStation(const char* name, const char* url) {
@@ -1320,7 +1335,7 @@ void appPlayVoice(const char* path) {
     voiceResumeRadio = radioOn;
     voiceResumeCast = castOn && !castPaused;
   }
-  radioOn = false;
+  radioHalted("voice");
   castOn = false;
   voiceStart = millis();
   voiceHeard = false;
@@ -1375,7 +1390,7 @@ bool appTimer(const String& action, long value) {
     voiceStart = 0;
     voiceResumeRadio = false;
     dropCast();
-    radioOn = false;
+    radioHalted("preview");
     audioSynth((Synth)value);
     previewUntil = millis() + TIMER_PREVIEW_MS;
     return true;
@@ -1450,7 +1465,7 @@ bool appCastPlay(const char* url, const char* title, bool dlna) {
   voiceStart = 0;
   voiceResumeRadio = false;
   voiceResumeCast = false;
-  radioOn = false;
+  radioHalted(dlna ? "cast" : "url");
   castOn = true;
   castPaused = false;
   castHeard = false;

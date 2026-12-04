@@ -221,6 +221,12 @@ inline void trashIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
   for (int dx : {-4, 0, 4}) lcd.fillRect(cx + dx - 1, cy - 2, 2, 12, buttonBg());
 }
 
+inline void sunriseIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
+  lcd.fillArc(cx, cy + 6, 0, 8, 180, 360, c);
+  for (int a = 200; a <= 340; a += 35) lcd.fillArc(cx, cy + 6, 11, 16, a - 7, a + 7, c);
+  lcd.fillRect(cx - 15, cy + 8, 31, 3, c);
+}
+
 inline void upIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) { lcd.fillTriangle(cx - 11, cy + 6, cx + 11, cy + 6, cx, cy - 7, c); }
 
 inline void downIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) { lcd.fillTriangle(cx - 11, cy - 6, cx + 11, cy - 6, cx, cy + 7, c); }

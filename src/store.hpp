@@ -27,10 +27,11 @@ struct AlarmEntry {
   bool on = true;
   uint8_t days = 0;
   int8_t sound = -1;
+  bool gentle = true;
 };
 
 struct AlarmList {
-  uint8_t version = 1;
+  uint8_t version = 2;
   uint8_t count = 0;
   AlarmEntry items[MAX_ALARMS];
 };

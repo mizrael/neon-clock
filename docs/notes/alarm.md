@@ -6,3 +6,5 @@
 - Device: bell -> alarm list (HH:MM, day letters or "once", bell toggle; + while < 6; <-). Row -> editor: time +/- (hold repeats only if the press started in the editor), 7 day toggles, sound cycler (8 s preview), trash (tap twice), check = save and switch on.
 - Clock face shows the next upcoming alarm (bell + time, weekday if not today), refreshed every minute.
 - Volume (1-10) and brightness (1-5) stay in the Config blob.
+- Gentle wake-up (per alarm, `AlarmEntry.gentle`, default on for new alarms): volume steps from 1 to the set level over 60 s for any sound, and the ringing screen top shows a sunrise (theme bands brighten, sun rises through the grid) redrawn once a second through the face sprite; Snooze/Stop stay full-contrast. A snooze re-ring fades again.
+- Alarm blob is version 2 (adds `gentle`); version-1 blobs migrate on load with gentle off so existing alarms keep sounding as before.

@@ -38,16 +38,45 @@ void saveAlarms(const AlarmList& list) {
   p.end();
 }
 
+struct AlarmListV1 {
+  uint8_t version, count;
+  struct {
+    uint8_t hour, minute;
+    bool on;
+    uint8_t days;
+    int8_t sound;
+  } items[MAX_ALARMS];
+};
+
+static bool readV1(Preferences& p, AlarmList& l) {
+  AlarmListV1 v;
+  if (p.getBytesLength("alarms") != sizeof v || p.getBytes("alarms", &v, sizeof v) != sizeof v || v.version != 1) return false;
+  l.count = v.count;
+  for (int i = 0; i < MAX_ALARMS; i++) {
+    AlarmEntry& a = l.items[i];
+    a.hour = v.items[i].hour;
+    a.minute = v.items[i].minute;
+    a.on = v.items[i].on;
+    a.days = v.items[i].days;
+    a.sound = v.items[i].sound;
+    a.gentle = false;
+  }
+  return true;
+}
+
 void loadAlarms(AlarmList& list, const Config& legacy) {
   Preferences p;
   p.begin("clock", false);
   AlarmList l;
-  bool ok = p.isKey("alarms") && p.getBytesLength("alarms") == sizeof l && p.getBytes("alarms", &l, sizeof l) == sizeof l &&
-            l.version == 1 && l.count <= MAX_ALARMS;
+  bool ok = p.isKey("alarms") &&
+            ((p.getBytesLength("alarms") == sizeof l && p.getBytes("alarms", &l, sizeof l) == sizeof l && l.version == 2) || readV1(p, l)) &&
+            l.count <= MAX_ALARMS;
+  bool migrated = ok && p.getBytesLength("alarms") != sizeof l;
   for (int i = 0; ok && i < l.count; i++) ok = validAlarm(l.items[i]);
   p.end();
   if (ok) {
     list = l;
+    if (migrated) saveAlarms(list);
     return;
   }
   list = AlarmList();

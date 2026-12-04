@@ -54,6 +54,10 @@ static uint32_t lastHeard;
 static int lastRadioMinute = -1;
 static const uint32_t STREAM_GRACE_MS = 10000;
 static time_t ringStart;
+static bool ringGentle;
+static uint32_t ringMs, ringDrawn;
+static char ringLabel[8];
+static const uint32_t FADE_MS = 60000;
 static time_t lastDrawn;
 static const time_t TIME_VALID = 1700000000;
 static const time_t RING_SECONDS = 10 * 60;
@@ -107,6 +111,7 @@ static ui::Button soundBtn() {
   ui::Icon icon = editAlarm.sound >= 0 ? ui::radioIcon : editAlarm.sound == SOUND_CUSTOM ? ui::noteIcon : ui::bellIcon;
   return {10, 188, 96, 50, icon, TFT_CYAN};
 }
+static ui::Button gentleBtn() { return {262, 36, 54, 48, ui::sunriseIcon, (uint16_t)(editAlarm.gentle ? TFT_YELLOW : TFT_DARKGREY)}; }
 static ui::Button radioBtn() { return {132, 0, 56, 56, ui::radioIcon, (uint16_t)(radioOn || castOn ? TFT_GREEN : TFT_LIGHTGREY)}; }
 static ui::Button playBtn() { return {115, 110, 90, 64, radioOn || castOn ? ui::stopIcon : ui::playIcon, TFT_GREEN}; }
 
@@ -388,7 +393,7 @@ static const char DAY_LETTERS[] = "MTWTFSS";
 static void drawAlarmTime() {
   char buf[8];
   formatAlarm(buf, sizeof buf, editAlarm);
-  ui::clearRect(lcd, 0, 35, lcd.width(), 50);
+  ui::clearRect(lcd, 60, 35, 200, 50);
   ui::bigLabel(lcd, buf, 160, 60, TFT_YELLOW);
 }
 
@@ -417,6 +422,7 @@ static void drawAlarmEdit() {
   minDownBtn.draw(lcd);
   if (editIndex >= 0) trashBtn().draw(lcd);
   doneBtn.draw(lcd);
+  gentleBtn().draw(lcd);
   drawAlarmTime();
   drawDays();
   drawAlarmSound();
@@ -539,36 +545,48 @@ static void changeStation(int delta) {
   if (radioOn) playRadio();
 }
 
-static void startRinging(time_t now, int index) {
-  screen = Screen::Ringing;
-  ringingIndex = index;
-  int8_t sound = SOUND_BEEP;
-  if (index >= 0 && index < alarms.count) {
-    sound = alarms.items[index].sound;
-    if (!alarms.items[index].days && alarms.items[index].on) {
-      alarms.items[index].on = false;
-      saveAlarms(alarms);
-    }
-  }
-  ringStart = now;
-  radioOn = false;
-  previewUntil = 0;
-  voiceStart = 0;
-  voiceResumeRadio = false;
-  ringStreamed = startSound(sound);
-  lastHeard = millis();
-  char buf[8];
-  struct tm t;
-  localtime_r(&now, &t);
-  strftime(buf, sizeof buf, "%H:%M", &t);
+static void drawSunrise(uint32_t ms) {
   const ui::Theme& th = ui::theme();
-  lcd.fillScreen(ui::scale(th.ringBg));
-  ui::bellIcon(lcd, 160, 24, ui::scale(th.ringDigits));
-  lcd.setFont(&fonts::Font7);
-  lcd.setTextDatum(middle_center);
-  glowText(lcd, buf, 160, 88, th.ringGlow, 2);
-  lcd.setTextColor(ui::scale(th.ringDigits));
-  lcd.drawString(buf, 160, 88);
+  const int HZ = 100, R = 34;
+  int p = std::min(ms, FADE_MS) * 100 / FADE_MS;
+  uint16_t glow = th.decor ? th.sunBottom : th.accent;
+  for (int y = 0; y < HZ; y += 4) {
+    uint16_t base = th.bandCount > 1 ? ui::lerp(th.bands[0], th.bands[th.bandCount - 1], y, HZ) : th.bands[0];
+    face.fillRect(0, y, face.width(), 4, ui::scale(ui::lerp(ui::lerp(0, base, 30 + 70 * p / 100, 100), glow, y * p * 6, HZ * 1000)));
+  }
+  int cy = HZ + R - R * p / 100;
+  uint16_t top = th.decor ? th.sunTop : th.accent;
+  for (int y = std::max(cy - R, 0); y < std::min(cy + R + 1, HZ); y++) {
+    int f = y - (cy - R);
+    if (th.decor && f * 100 / R > 55 && f % 5 < 2) continue;
+    int dx = sqrtf(R * R - (y - cy) * (y - cy));
+    face.drawFastHLine(160 - dx, y, 2 * dx + 1, ui::scale(ui::lerp(top, glow, f, 2 * R)));
+  }
+  ui::grid(face, HZ, face.height());
+  if (th.amber)
+    for (int y = 0; y < face.height(); y += 3) face.drawFastHLine(0, y, face.width(), TFT_BLACK);
+  face.setFont(&fonts::Font7);
+  face.setTextDatum(middle_center);
+  glowText(face, ringLabel, 160, 40, th.ringGlow, 2);
+  face.setTextColor(ui::scale(th.ringDigits));
+  face.drawString(ringLabel, 160, 40);
+  face.pushSprite(0, 0);
+}
+
+static void drawRinging() {
+  const ui::Theme& th = ui::theme();
+  if (ringGentle) {
+    lcd.fillRect(0, face.height(), lcd.width(), lcd.height() - face.height(), ui::scale(th.ringBg));
+    drawSunrise(millis() - ringMs);
+  } else {
+    lcd.fillScreen(ui::scale(th.ringBg));
+    ui::bellIcon(lcd, 160, 24, ui::scale(th.ringDigits));
+    lcd.setFont(&fonts::Font7);
+    lcd.setTextDatum(middle_center);
+    glowText(lcd, ringLabel, 160, 88, th.ringGlow, 2);
+    lcd.setTextColor(ui::scale(th.ringDigits));
+    lcd.drawString(ringLabel, 160, 88);
+  }
   int r = th.square ? 0 : 10;
   for (auto b : {std::make_pair(&snoozeBtn, std::make_pair(th.snoozeFill, th.snoozeIcon)),
                  std::make_pair(&stopBtn, std::make_pair(th.stopFill, th.stopIcon))}) {
@@ -577,13 +595,58 @@ static void startRinging(time_t now, int index) {
   }
 }
 
+static void startRinging(time_t now, int index) {
+  screen = Screen::Ringing;
+  ringingIndex = index;
+  int8_t sound = SOUND_BEEP;
+  bool gentle = false;
+  if (index >= 0 && index < alarms.count) {
+    sound = alarms.items[index].sound;
+    gentle = alarms.items[index].gentle;
+    if (!alarms.items[index].days && alarms.items[index].on) {
+      alarms.items[index].on = false;
+      saveAlarms(alarms);
+    }
+  }
+  ringStart = now;
+  ringGentle = gentle && cfg.volume > 1;
+  ringMs = ringDrawn = millis();
+  radioOn = false;
+  previewUntil = 0;
+  voiceStart = 0;
+  voiceResumeRadio = false;
+  audioSetVolume(ringGentle ? 1 : cfg.volume, VOLUME_MAX);
+  ringStreamed = startSound(sound);
+  lastHeard = millis();
+  struct tm t;
+  localtime_r(&now, &t);
+  strftime(ringLabel, sizeof ringLabel, "%H:%M", &t);
+  drawRinging();
+}
+
+static void fadeTick() {
+  uint32_t ms = millis() - ringMs;
+  if (ms >= FADE_MS) {
+    ringGentle = false;
+    audioSetVolume(cfg.volume, VOLUME_MAX);
+    return drawRinging();
+  }
+  if (millis() - ringDrawn < 1000) return;
+  ringDrawn = millis();
+  audioSetVolume(1 + (cfg.volume - 1) * ms / FADE_MS, VOLUME_MAX);
+  drawSunrise(ms);
+}
+
 static void endRinging() {
   audioStop();
+  ringGentle = false;
+  audioSetVolume(cfg.volume, VOLUME_MAX);
   showClock();
 }
 
 static void ring() {
   if (time(nullptr) - ringStart > RING_SECONDS) return endRinging();
+  if (ringGentle) fadeTick();
   if (!ringStreamed) return;
   if (audioPlaying()) lastHeard = millis();
   else if (millis() - lastHeard > STREAM_GRACE_MS) {
@@ -730,6 +793,9 @@ static void handleTap(int x, int y) {
       if (y >= DAYS_Y && y < DAYS_Y + DAYS_H) {
         editAlarm.days ^= 1 << constrain((x - 5) / DAY_W, 0, 6);
         drawDays();
+      } else if (gentleBtn().hit(x, y)) {
+        editAlarm.gentle = !editAlarm.gentle;
+        gentleBtn().draw(lcd);
       } else if (soundBtn().hit(x, y)) {
         editAlarm.sound = nextSound(editAlarm.sound);
         drawAlarmSound();

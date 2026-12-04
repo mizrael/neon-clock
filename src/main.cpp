@@ -59,6 +59,7 @@ static bool voiceResumeRadio;
 static bool castOn, castPaused, castHeard, voiceResumeCast;
 static uint32_t castStart, castLastHeard;
 static String castUrl, castTitle;
+static bool castDlna = true;
 static const uint32_t CAST_START_MS = 15000, CAST_END_MS = 1500, CAST_MIDFILE_MS = 8000, CAST_LIVE_MS = 10000;
 static const uint32_t VOICE_MAX_MS = 35000;
 static const int8_t SOUND_BEEP = -1, SOUND_CHIME = -2, SOUND_RISING = -3, SOUND_CUSTOM = -4;
@@ -550,7 +551,7 @@ static void drawStation() {
   String name = castOn ? (castTitle.isEmpty() ? String("Cast") : castTitle) : s ? String(s->name) : String("-");
   if (name.length() > 24) name = name.substring(0, 23) + "~";
   ui::clearRect(lcd, 0, 44, lcd.width(), 60);
-  if (castOn) ui::smallLabel(lcd, castPaused ? "DLNA - paused" : "DLNA", 160, 54, middle_center, ui::theme().accent);
+  if (castOn) ui::smallLabel(lcd, (String(appCastSource()) + (castPaused ? " - paused" : "")).c_str(), 160, 54, middle_center, ui::theme().accent);
   ui::label(lcd, name.c_str(), 160, castOn ? 80 : 74);
 }
 
@@ -1195,7 +1196,7 @@ void loop() {
     else voiceStatus = "Played";
     audioStop();
     if (voiceResumeRadio) playRadio();
-    else if (voiceResumeCast) appCastPlay(castUrl.c_str(), castTitle.c_str());
+    else if (voiceResumeCast) appCastPlay(castUrl.c_str(), castTitle.c_str(), castDlna);
     voiceResumeRadio = false;
     voiceResumeCast = false;
     if (screen == Screen::Clock) showClock();
@@ -1443,7 +1444,7 @@ void appRadioSelect(int index) {
   if (screen == Screen::Radio || screen == Screen::Clock) refreshScreen();
 }
 
-bool appCastPlay(const char* url, const char* title) {
+bool appCastPlay(const char* url, const char* title, bool dlna) {
   if (anyRinging()) return false;
   previewUntil = 0;
   voiceStart = 0;
@@ -1456,6 +1457,7 @@ bool appCastPlay(const char* url, const char* title) {
   castStart = castLastHeard = millis();
   castUrl = url;
   castTitle = title;
+  castDlna = dlna;
   audioPlay(url);
   Serial.printf("cast: %s\n", title);
   if (screen == Screen::Radio || screen == Screen::Clock) refreshScreen();
@@ -1486,3 +1488,4 @@ CastState appCastState() {
 }
 
 const char* appCastTitle() { return castTitle.c_str(); }
+const char* appCastSource() { return castDlna ? "DLNA" : "URL"; }

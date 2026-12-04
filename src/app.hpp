@@ -38,11 +38,12 @@ void appPinChanged();
 
 enum class CastState { Stopped, Loading, Playing, Paused };
 
-bool appCastPlay(const char* url, const char* title);
+bool appCastPlay(const char* url, const char* title, bool dlna = true);
 void appCastPause(bool pause);
 void appCastStop();
 CastState appCastState();
 const char* appCastTitle();
+const char* appCastSource();
 void appPlayVoice(const char* path);
 const char* appVoiceStatus();
 void appVoiceStatus(const char* status);

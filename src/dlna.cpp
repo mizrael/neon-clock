@@ -65,6 +65,8 @@ static String hms(uint32_t s) {
   return b;
 }
 
+static CastState dlnaState() { return strcmp(appCastSource(), "DLNA") == 0 ? appCastState() : CastState::Stopped; }
+
 static void ssdpSend(const IPAddress& ip, uint16_t port, const String& st, const char* nts) {
   String usn = st == uuid ? uuid : uuid + "::" + st;
   String msg = nts ? "NOTIFY * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nNT: " + st + "\r\nNTS: " + nts + "\r\n"
@@ -140,7 +142,7 @@ static String actionName() {
 }
 
 static const char* stateName() {
-  switch (appCastState()) {
+  switch (dlnaState()) {
     case CastState::Playing: return "PLAYING";
     case CastState::Paused: return "PAUSED_PLAYBACK";
     case CastState::Loading: return "TRANSITIONING";
@@ -156,11 +158,11 @@ static void handleAvt() {
     String artist = unescape(tag(unescape(tag(body, "CurrentURIMetaData")), "upnp:artist"));
     if (!artist.isEmpty()) title += " - " + artist;
     if (uri.length() >= 500) return fault(716, "URI too long");
-    if (appCastState() == CastState::Playing && !appCastPlay(uri.c_str(), title.c_str())) return fault(701, "Alarm ringing");
+    if (dlnaState() == CastState::Playing && !appCastPlay(uri.c_str(), title.c_str())) return fault(701, "Alarm ringing");
     return reply(AVT, a, "");
   }
   if (a == "Play") {
-    if (appCastState() == CastState::Paused) appCastPause(false);
+    if (dlnaState() == CastState::Paused) appCastPause(false);
     else if (uri.isEmpty() || !appCastPlay(uri.c_str(), title.c_str())) return fault(701, "Transition not available");
     return reply(AVT, a, "");
   }
@@ -178,7 +180,7 @@ static void handleAvt() {
   if (a == "GetPositionInfo") {
     uint32_t pos, dur;
     audioPosition(pos, dur);
-    bool on = appCastState() != CastState::Stopped;
+    bool on = dlnaState() != CastState::Stopped;
     return reply(AVT, a, String("<Track>") + (on ? 1 : 0) + "</Track><TrackDuration>" + hms(on ? dur : 0) + "</TrackDuration><TrackMetaData></TrackMetaData><TrackURI>" +
                              escape(uri) + "</TrackURI><RelTime>" + hms(on ? pos : 0) + "</RelTime><AbsTime>" + hms(on ? pos : 0) +
                              "</AbsTime><RelCount>2147483647</RelCount><AbsCount>2147483647</AbsCount>");

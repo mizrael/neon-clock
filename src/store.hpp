@@ -15,11 +15,13 @@ struct Config {
   bool fahrenheit = false;
   float lat = 0, lon = 0;
   char place[32] = "";
+  uint8_t timerSound = 3;
 };
 
 static const uint8_t VOLUME_MAX = 10;
 static const uint8_t BRIGHTNESS_MAX = 5;
 static const uint8_t THEME_COUNT = 4;
+static const uint8_t TIMER_SOUND_COUNT = 6;
 
 static const int MAX_ALARMS = 6;
 static const uint8_t ALL_DAYS = 0x7F;

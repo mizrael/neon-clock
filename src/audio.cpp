@@ -59,8 +59,16 @@ static void writeTone(uint16_t freq, uint16_t ms) {
   }
 }
 
+static float note(float t, float f, float decay, float h2, float h3) {
+  if (t < 0 || decay * t > 6) return 0;
+  float e = expf(-decay * t), w = 2 * PI * f * t, s = sinf(w);
+  float env = t < 0.004f ? t / 0.004f * e : e;
+  return env * (s + h2 * e * 2 * s * cosf(w) + (h3 > 0 ? h3 * e * e * sinf(2.76f * w) : 0));
+}
+
 static float synthSample() {
   uint32_t n = synthSamples++;
+  float now = n / (float)TONE_RATE;
   uint32_t ms = n / (TONE_RATE / 1000);
   float freq = 1000, gain = 0;
   switch (synthKind) {
@@ -75,11 +83,21 @@ static float synthSample() {
       gain = expf(-3 * t);
       break;
     }
-    case Synth::Timer: {
-      uint32_t c = ms % 1200;
-      freq = c < 200 ? 1319 : 1047;
-      gain = c < 400 ? expf(-12 * (c % 200) / 1000.0f) : 0;
-      break;
+    case Synth::Bell: {
+      float t = fmodf(now, 3.0f), s = 0;
+      for (int k = 0; k < 3; k++) s += note(t - k * 0.35f, 880, 2.5f, 0.3f, 0.2f);
+      return 0.4f * s;
+    }
+    case Synth::Marimba: {
+      static const float NOTES[] = {523.3f, 659.3f, 784.0f, 1046.5f};
+      float t = fmodf(now, 2.0f), s = 0;
+      for (int k = 0; k < 4; k++) s += note(t - k * 0.15f, NOTES[k], 7, 0, 0.25f);
+      return 0.45f * s;
+    }
+    case Synth::Ring: {
+      float t = fmodf(now, 3.0f);
+      if (t > 1.0f || (t > 0.4f && t < 0.6f)) return 0;
+      return 0.6f * note(fmodf(t, 0.05f), 1200, 30, 0.2f, 0.3f);
     }
     case Synth::Rising:
       freq = 880;
@@ -99,7 +117,7 @@ static void writeSynth(uint16_t ms) {
   uint32_t total = (uint32_t)TONE_RATE * ms / 1000;
   for (uint32_t i = 0; i < total;) {
     int n = min<uint32_t>(CHUNK, total - i);
-    for (int k = 0; k < n; k++, i++) buf[2 * k] = buf[2 * k + 1] = (int16_t)(amplitude * synthSample());
+    for (int k = 0; k < n; k++, i++) buf[2 * k] = buf[2 * k + 1] = (int16_t)(amplitude * constrain(synthSample(), -1.0f, 1.0f));
     size_t written;
     i2s_write(PORT, buf, n * 4, &written, portMAX_DELAY);
   }

@@ -21,6 +21,7 @@ void appSetDlna(bool on);
 bool appShowScreen(const String& name);
 bool appTimer(const String& action, long minutes);
 uint8_t appTimerState();
+const char* appTimerSoundName(int i);
 uint32_t appTimerLeft();
 void appReadRows(int y, int h, uint16_t* rgb565);
 void appSetPlace(float lat, float lon, const char* name);

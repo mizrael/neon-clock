@@ -90,7 +90,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 <div id=main style=display:none><nav><a href=#alarms data-i=bell data-tip=Alarms></a><a href=#radio data-i=radio data-tip=Radio></a><a href=#voice data-i=mic data-tip=Voice></a><a href=#settings data-i=gear data-tip=Settings></a></nav>
 <main><div class=card id=ring><div class=row><button class=pri onclick="post('ring',{a:'snooze'})" data-tip=Snooze>Zz</button><button class=pri onclick="post('ring',{a:'stop'})" data-i=stop data-tip="Stop alarm"></button></div></div>
 <div class=tab id=t-alarms><div class=card id=tmr><div class=row><i data-i=hourglass style="color:#ff2a6d"></i><b class="grow tmt" id=tt></b><button class=ib id=tpz></button><button class="ib dim" id=tcx data-i=close data-tip="Cancel timer"></button><button class=pri id=tst data-i=stop data-tip="Stop timer"></button></div>
-<div class=chips id=tpr><button onclick="post('timer',{a:'start',m:5})" data-tip="5 min timer">5</button><button onclick="post('timer',{a:'start',m:10})" data-tip="10 min timer">10</button><button onclick="post('timer',{a:'start',m:15})" data-tip="15 min timer">15</button><button onclick="post('timer',{a:'start',m:20})" data-tip="20 min timer">20</button><button onclick="post('timer',{a:'start',m:30})" data-tip="30 min timer">30</button><button onclick="post('timer',{a:'start',m:60})" data-tip="60 min timer">1h</button></div></div><div id=alarms></div><button class=pri id=addA data-tip="Add alarm"><i data-i=plus></i>Alarm</button></div>
+<div class=chips id=tpr><button onclick="post('timer',{a:'start',m:5})" data-tip="5 min timer">5</button><button onclick="post('timer',{a:'start',m:10})" data-tip="10 min timer">10</button><button onclick="post('timer',{a:'start',m:15})" data-tip="15 min timer">15</button><button onclick="post('timer',{a:'start',m:20})" data-tip="20 min timer">20</button><button onclick="post('timer',{a:'start',m:30})" data-tip="30 min timer">30</button><button onclick="post('timer',{a:'start',m:60})" data-tip="60 min timer">1h</button></div><div class=row id=tsr style="margin-top:10px"><select id=tsd aria-label="Timer sound"></select><button class=ib id=tsp data-i=play data-tip="Preview sound"></button></div></div><div id=alarms></div><button class=pri id=addA data-tip="Add alarm"><i data-i=plus></i>Alarm</button></div>
 <div class=tab id=t-radio><div class=art data-i=radio></div><p id=st></p>
 <div class=tp><button class=ib onclick="post('radio',{a:'prev'})" data-i=prev data-tip="Previous station"></button><button class=pri id=pp></button><button class=ib onclick="post('radio',{a:'next'})" data-i=next data-tip="Next station"></button></div>
 <div id=list></div><form id=sf class=row><input id=q class=in placeholder="Find station"><button class=ib data-i=search data-tip="Search stations"></button></form><div id=res></div>
@@ -101,7 +101,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 <div class=card><form id=wf class=row><i data-i=place style="color:#ff2a6d"></i><input id=wq class=in placeholder="City"><button class=ib data-i=search data-tip="Find city"></button></form><div id=wr></div><div class=row><span class="grow cap" id=wp></span><span class=cap>&deg;C</span><label class=sw data-tip=Fahrenheit><input type=checkbox id=wu></label><span class=cap>&deg;F</span></div></div>
 <div class=card><form id=nf class=row><i data-i=lock style="color:#ff2a6d"></i><input id=np class=in inputmode=numeric maxlength=4 placeholder="New PIN" autocomplete=off><label class=sw data-tip="PIN on"><input type=checkbox id=pon></label><button class=ib data-i=check data-tip="Save PIN"></button></form><div class=row><i data-i=cast style="color:#ff2a6d"></i><span class=grow></span><label class=sw data-tip="DLNA casting"><input type=checkbox id=dln></label></div></div>
 <div class=card><div class=sws id=sws><button data-t=0 data-tip="Neon Night" style="background:linear-gradient(#0d0221 45%,#ff2a6d 46% 60%,#05d9e8 61%)"></button><button data-t=1 data-tip="Sunset Chrome" style="background:linear-gradient(#7a1f6e,#ff6b3d,#ffd23f)"></button><button data-t=2 data-tip=Terminal style="background:repeating-linear-gradient(0deg,#000 0 3px,#ffb000 3px 4px)"></button><button data-t=3 data-tip="Soft Cards" style="background:linear-gradient(135deg,#f4f1ee 50%,#c8102e 50%)"></button></div></div>
-<p class=ver>v20</p></div></main></div><div id=tip role=tooltip></div>
+<p class=ver>v21</p></div></main></div><div id=tip role=tooltip></div>
 <script>
 const IC={bell:'M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11a6 6 0 0 0-5-5.9V4a1 1 0 0 0-2 0v1.1A6 6 0 0 0 6 11v5l-2 2v1h16v-1z',
 radio:'M3 8l14-5 .7 1.9L8.6 8H21v13H3zm5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm6-5h5v-2h-5zm0 4h5v-2h-5z',
@@ -138,9 +138,11 @@ function nextAlarm(){const n=new Date();let best=null;for(const a of S.alarms){i
 if(t<=n||(a.days&&!(a.days>>((t.getDay()+6)%7)&1)))continue;if(!best||t<best)best=t;break}}return best}
 let timerAt=0;function renderTimer(){if(!S)return;const T=S.timer,run=T.state==1,left=Math.max(0,T.left-(run?Math.floor((Date.now()-timerAt)/1000):0));
 $('tt').textContent=T.state==0?'':T.state==3?'00:00':p2(Math.floor(left/60))+':'+p2(left%60);$('tt').style.opacity=T.state==2?.5:1;$('tpr').style.display=T.state?'none':'flex';
-for(const k of['tpz','tcx'])$(k).style.display=run||T.state==2?'grid':'none';$('tst').style.display=T.state==3?'grid':'none';
+for(const k of['tpz','tcx'])$(k).style.display=run||T.state==2?'grid':'none';$('tst').style.display=T.state==3?'grid':'none';$('tsr').style.display=T.state?'none':'flex';
+if($('tsd').options.length!=T.sounds.length)$('tsd').replaceChildren(...T.sounds.map((n,i)=>new Option(n,i)));if(document.activeElement!=$('tsd'))$('tsd').value=T.sound;
 $('tpz').innerHTML=svg(run?'pause':'play');tip($('tpz'),run?'Pause timer':'Resume timer');$('tpz').onclick=()=>post('timer',{a:run?'pause':'resume'})}
 setInterval(renderTimer,1000);$('tcx').onclick=()=>post('timer',{a:'cancel'});$('tst').onclick=()=>post('timer',{a:'stop'});
+$('tsd').onchange=e=>post('timer',{a:'sound',m:e.target.value});$('tsp').onclick=()=>post('timer',{a:'preview',m:$('tsd').value});
 function tick(){const n=new Date();$('clk').textContent=p2(n.getHours())+':'+p2(n.getMinutes());$('date').textContent=n.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})}
 tick();setInterval(tick,5000);
 async function refresh(){const r=await fetch('/api/state');if(r.status==401)return show(0);show(1);S=await r.json();
@@ -452,7 +454,9 @@ static void handleState() {
   json += "},\"heap\":" + String(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)) + ",\"heapMin\":" +
           String(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
   json += ",\"ringing\":" + String(appRinging() ? "true" : "false");
-  json += ",\"timer\":{\"state\":" + String(appTimerState()) + ",\"left\":" + String(appTimerLeft()) + "}";
+  json += ",\"timer\":{\"state\":" + String(appTimerState()) + ",\"left\":" + String(appTimerLeft()) + ",\"sound\":" + String(c.timerSound) + ",\"sounds\":[";
+  for (int i = 0; i < TIMER_SOUND_COUNT; i++) json += String(i ? ",\"" : "\"") + appTimerSoundName(i) + "\"";
+  json += "]}";
   json += ",\"radio\":{\"on\":" + String(appRadioOn() ? "true" : "false") + ",\"index\":" + String(c.radioIndex) + "}";
   json += ",\"cast\":{\"state\":" + String((int)appCastState()) + ",\"title\":\"" + jsonEscape(appCastTitle()) + "\"}";
   json += ",\"stations\":[";
@@ -550,7 +554,8 @@ static void handlePlace() {
 
 static void handleTimer() {
   if (!guard()) return;
-  long m = server.arg("m").toInt();
+  long m = 0;
+  if (server.hasArg("m") && !intArg("m", 0, 99, m)) return server.send(400, "text/plain", "Bad timer value");
   if (!appTimer(server.arg("a"), m)) return server.send(400, "text/plain", "Bad timer action");
   ok();
 }

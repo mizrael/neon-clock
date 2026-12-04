@@ -11,7 +11,7 @@ Synthwave alarm clock and internet radio on a MCUFRIEND 2.4" 8-bit parallel TFT 
 - Up to 6 alarms, each with its own weekdays (none = once) and sound
 - Gentle wake-up per alarm: 60 s volume fade-in with a sunrise on screen
 - Snooze 9 min or stop, from the clock or the phone
-- Kitchen timer: 5/10/15/20/30 min or 1 h presets, ±1 min, pause, chime at zero
+- Kitchen timer: 5/10/15/20/30 min or 1 h presets, ±1 min, pause, pick from 6 built-in sounds
 
 **Sounds and voice**
 - Alarm sounds: Beep, Chime, Rising, an uploaded MP3/WAV, or a radio station

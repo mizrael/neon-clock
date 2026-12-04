@@ -2,7 +2,7 @@
 
 #include <stdint.h>
 
-enum class Synth : uint8_t { Beep, Chime, Rising, Timer };
+enum class Synth : uint8_t { Beep, Chime, Rising, Bell, Marimba, Ring };
 
 bool audioBegin();
 void audioSetVolume(uint8_t level, uint8_t max);

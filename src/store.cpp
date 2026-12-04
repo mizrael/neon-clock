@@ -16,6 +16,7 @@ void loadConfig(Config& cfg) {
   p.end();
   cfg.place[sizeof cfg.place - 1] = 0;
   if (!(fabsf(cfg.lat) <= 90 && fabsf(cfg.lon) <= 180)) cfg.place[0] = 0;
+  if (cfg.timerSound >= TIMER_SOUND_COUNT) cfg.timerSound = 3;
 }
 
 void saveConfig(const Config& cfg) {

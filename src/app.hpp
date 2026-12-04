@@ -25,6 +25,14 @@ bool appAddStation(const char* name, const char* url);
 void appRemoveStation(int index);
 void appSoundChanged();
 void appPinChanged();
+
+enum class CastState { Stopped, Loading, Playing, Paused };
+
+bool appCastPlay(const char* url, const char* title);
+void appCastPause(bool pause);
+void appCastStop();
+CastState appCastState();
+const char* appCastTitle();
 void appPlayVoice(const char* path);
 const char* appVoiceStatus();
 void appVoiceStatus(const char* status);

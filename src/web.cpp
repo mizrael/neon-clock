@@ -5,6 +5,7 @@
 
 #include "app.hpp"
 #include "auth.hpp"
+#include "dlna.hpp"
 #include "sounds.hpp"
 
 static WebServer server(80);
@@ -81,7 +82,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 <div class=card><div class=row><i data-i=note style="color:#ff2a6d"></i><span class="grow cap" id=cs></span><label class=ib><i data-i=upload></i><input type=file id=f accept=".mp3,.wav,audio/mpeg,audio/wav" hidden></label><button class="ib dim" id=csd data-i=trash></button></div></div>
 <div class=card><form id=nf class=row><i data-i=lock style="color:#ff2a6d"></i><input id=np class=in inputmode=numeric maxlength=4 placeholder="New PIN" autocomplete=off><label class=sw><input type=checkbox id=pon></label><button class=ib data-i=check></button></form></div>
 <div class=card><div class=sws id=sws><button data-t=0 style="background:linear-gradient(#0d0221 45%,#ff2a6d 46% 60%,#05d9e8 61%)"></button><button data-t=1 style="background:linear-gradient(#7a1f6e,#ff6b3d,#ffd23f)"></button><button data-t=2 style="background:repeating-linear-gradient(0deg,#000 0 3px,#ffb000 3px 4px)"></button><button data-t=3 style="background:linear-gradient(135deg,#f4f1ee 50%,#c8102e 50%)"></button></div></div>
-<p class=ver>v14</p></div></main></div>
+<p class=ver>v15</p></div></main></div>
 <script>
 const IC={bell:'M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11a6 6 0 0 0-5-5.9V4a1 1 0 0 0-2 0v1.1A6 6 0 0 0 6 11v5l-2 2v1h16v-1z',
 radio:'M3 8l14-5 .7 1.9L8.6 8H21v13H3zm5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm6-5h5v-2h-5zm0 4h5v-2h-5z',
@@ -112,9 +113,9 @@ async function refresh(){const r=await fetch('/api/state');if(r.status==401)retu
 $('ring').style.display=S.ringing?'block':'none';setTheme(S.theme);
 if(!editing){$('alarms').replaceChildren(...S.alarms.map(alarmRow));$('addA').style.display=S.alarms.length<6?'flex':'none'}
 const nx=nextAlarm();$('nxt').innerHTML=nx?svg('bell')+(nx.toDateString()==new Date().toDateString()?'':nx.toLocaleDateString(undefined,{weekday:'short'})+' ')+p2(nx.getHours())+':'+p2(nx.getMinutes()):'';
-$('rad').innerHTML=S.radio.on?svg('radio'):'';
-$('st').textContent=(S.stations[S.radio.index]||{name:'-'}).name;
-$('pp').innerHTML=svg(S.radio.on?'stop':'play');$('pp').onclick=()=>post('radio',{a:S.radio.on?'stop':'play'});
+$('rad').innerHTML=S.radio.on||S.cast.state>0?svg('radio'):'';
+const cast=S.cast.state>0;$('st').textContent=cast?'\u25b6 DLNA \u00b7 '+(S.cast.title||'cast')+(S.cast.state==3?' (paused)':''):(S.stations[S.radio.index]||{name:'-'}).name;
+const busy=S.radio.on||cast;$('pp').innerHTML=svg(busy?'stop':'play');$('pp').onclick=()=>post('radio',{a:busy?'stop':'play'});
 for(const[k,v]of[['vol',S.volume],['bri',S.brightness]])if(document.activeElement!=$(k)){$(k).value=v;$(k+'v').textContent=v;fill($(k))}
 $('list').replaceChildren(...S.stations.map((s,i)=>{const cur=i==S.radio.index,on=cur&&S.radio.on,r=li(s.name,'','trash',()=>confirm('Remove '+s.name+'?')&&post('station/del',{i}),cur?'cur':''),b=document.createElement('button');
 b.className='ib';b.innerHTML=svg(on?'stop':'play');b.onclick=()=>post('radio',on?{a:'stop'}:{a:'select',i});r.prepend(b);return r}));
@@ -406,6 +407,7 @@ static void handleState() {
   json += ",\"pinOn\":" + String(authEnabled() ? "true" : "false");
   json += ",\"ringing\":" + String(appRinging() ? "true" : "false");
   json += ",\"radio\":{\"on\":" + String(appRadioOn() ? "true" : "false") + ",\"index\":" + String(c.radioIndex) + "}";
+  json += ",\"cast\":{\"state\":" + String((int)appCastState()) + ",\"title\":\"" + jsonEscape(appCastTitle()) + "\"}";
   json += ",\"stations\":[";
   for (int i = 0; i < st.count; i++) {
     if (i) json += ',';
@@ -530,8 +532,9 @@ void webBegin() {
   if (running) return;
   static bool routed = false;
   if (!routed) {
-    const char* headers[] = {"Cookie"};
-    server.collectHeaders(headers, 1);
+    const char* headers[] = {"Cookie", "SOAPACTION"};
+    server.collectHeaders(headers, 2);
+    dlnaRoutes(server);
     server.on("/", HTTP_GET, [] {
       server.sendHeader("Cache-Control", "no-store");
       server.send_P(200, "text/html", PAGE);
@@ -557,14 +560,18 @@ void webBegin() {
   }
   server.begin();
   running = true;
+  dlnaBegin();
 }
 
 void webStop() {
   if (!running) return;
+  dlnaStop();
   server.stop();
   running = false;
 }
 
 void webLoop() {
-  if (running) server.handleClient();
+  if (!running) return;
+  server.handleClient();
+  dlnaLoop();
 }

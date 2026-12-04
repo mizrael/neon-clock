@@ -13,3 +13,6 @@ void audioPlayFile(const char* path, bool loop = true);
 bool audioIdle();
 void audioStop();
 bool audioPlaying();
+bool audioRunning();
+void audioPause(bool pause);
+void audioPosition(uint32_t& pos, uint32_t& dur);

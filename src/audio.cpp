@@ -13,15 +13,18 @@ static const int PIN_BCLK = 42, PIN_LRC = 41, PIN_DIN = 40;
 static const int16_t MAX_AMPLITUDE = 32767 * 3 / 10;
 static const uint8_t RADIO_STEPS_PER_LEVEL_MAX = 14;
 static const int CHUNK = 256;
+static const int AUDIO_URL_LEN = 512;
+static volatile uint32_t posSec, durSec;
+static volatile bool running;
 static const uint32_t DMA_DRAIN_MS = 16 * 512 * 1000 / 16000 + 100;
 
 enum class Mode : uint8_t { Idle, Stream, File, Synth };
 
 struct Cmd {
-  enum Type : uint8_t { Play, PlayFile, PlayOnce, Stop, Synth, Tone, Volume } type;
+  enum Type : uint8_t { Play, PlayFile, PlayOnce, Stop, Synth, Tone, Volume, Pause } type;
   uint16_t a;
   uint16_t b;
-  char url[STATION_URL_LEN];
+  char url[AUDIO_URL_LEN];
 };
 
 static Audio* player;
@@ -32,7 +35,7 @@ static uint8_t volLevel = 5, volMax = 10;
 static Synth synthKind;
 static uint32_t synthSamples;
 static float synthPhase;
-static char filePath[STATION_URL_LEN];
+static char filePath[AUDIO_URL_LEN];
 static uint32_t fileStartedAt;
 static bool fileLoop;
 static bool pendingLoop;
@@ -107,7 +110,7 @@ static void toneMode() {
   playing = false;
 }
 
-static char pendingUrl[STATION_URL_LEN];
+static char pendingUrl[AUDIO_URL_LEN];
 static bool pendingIsFile;
 
 static void handle(const Cmd& c) {
@@ -139,6 +142,9 @@ static void handle(const Cmd& c) {
         writeTone(c.a, c.b);
       }
       break;
+    case Cmd::Pause:
+      if (mode == Mode::Stream && player->isRunning() == (c.a != 0)) player->pauseResume();
+      break;
     case Cmd::Volume:
       volLevel = c.a;
       volMax = c.b;
@@ -154,6 +160,7 @@ static void task(void*) {
     if (pendingUrl[0]) {
       player->stopSong();
       playing = false;
+      posSec = durSec = 0;
       if (pendingIsFile) {
         mode = Mode::File;
         fileLoop = pendingLoop;
@@ -169,7 +176,10 @@ static void task(void*) {
       case Mode::Stream:
       case Mode::File:
         player->loop();
-        playing = player->isRunning() && player->inBufferFilled() > 0;
+        running = player->isRunning();
+        playing = running && player->inBufferFilled() > 0;
+        posSec = player->getAudioCurrentTime();
+        durSec = player->getAudioFileDuration();
         if (mode == Mode::File && !player->isRunning() && millis() - fileStartedAt > 1000) {
           if (fileLoop) {
             startFile();
@@ -214,8 +224,18 @@ bool audioBegin() {
 void audioSetVolume(uint8_t level, uint8_t max) { send(Cmd::Volume, level, max); }
 void audioTone(uint16_t freq, uint16_t ms) { send(Cmd::Tone, freq, ms); }
 void audioSynth(Synth kind) { send(Cmd::Synth, (uint16_t)kind); }
-void audioPlay(const char* url) { send(Cmd::Play, 0, 0, url); }
+void audioPlay(const char* url) {
+  playing = running = false;
+  posSec = durSec = 0;
+  send(Cmd::Play, 0, 0, url);
+}
 void audioPlayFile(const char* path, bool loop) { send(loop ? Cmd::PlayFile : Cmd::PlayOnce, 0, 0, path); }
 bool audioIdle() { return mode == Mode::Idle; }
 void audioStop() { send(Cmd::Stop); }
 bool audioPlaying() { return playing; }
+bool audioRunning() { return running && mode == Mode::Stream; }
+void audioPause(bool pause) { send(Cmd::Pause, pause ? 1 : 0); }
+void audioPosition(uint32_t& pos, uint32_t& dur) {
+  pos = posSec;
+  dur = durSec;
+}

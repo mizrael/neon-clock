@@ -42,6 +42,10 @@ static bool voiceHeard;
 static uint32_t voiceFailUntil;
 static String voiceStatus = "None yet";
 static bool voiceResumeRadio;
+static bool castOn, castPaused, castHeard, voiceResumeCast;
+static uint32_t castStart, castLastHeard;
+static String castUrl, castTitle;
+static const uint32_t CAST_START_MS = 15000, CAST_END_MS = 1500, CAST_MIDFILE_MS = 8000;
 static const uint32_t VOICE_MAX_MS = 35000;
 static const int8_t SOUND_BEEP = -1, SOUND_CHIME = -2, SOUND_RISING = -3, SOUND_CUSTOM = -4;
 static const uint32_t PREVIEW_MS = 8000;
@@ -98,8 +102,8 @@ static ui::Button soundBtn() {
   ui::Icon icon = editAlarm.sound >= 0 ? ui::radioIcon : editAlarm.sound == SOUND_CUSTOM ? ui::noteIcon : ui::bellIcon;
   return {10, 188, 96, 50, icon, TFT_CYAN};
 }
-static ui::Button radioBtn() { return {132, 0, 56, 56, ui::radioIcon, (uint16_t)(radioOn ? TFT_GREEN : TFT_LIGHTGREY)}; }
-static ui::Button playBtn() { return {115, 110, 90, 64, radioOn ? ui::stopIcon : ui::playIcon, TFT_GREEN}; }
+static ui::Button radioBtn() { return {132, 0, 56, 56, ui::radioIcon, (uint16_t)(radioOn || castOn ? TFT_GREEN : TFT_LIGHTGREY)}; }
+static ui::Button playBtn() { return {115, 110, 90, 64, radioOn || castOn ? ui::stopIcon : ui::playIcon, TFT_GREEN}; }
 
 static bool pinIsDefault() { return authEnabled() && authPin() == "0000"; }
 
@@ -122,9 +126,18 @@ static int8_t nextSound(int8_t sound) {
   return next < stations.count ? next : SOUND_BEEP;
 }
 
+static void refreshScreen();
+
+static void dropCast() {
+  castOn = false;
+  castPaused = false;
+  voiceResumeCast = false;
+}
+
 static bool startSound(int8_t sound) {
   voiceStart = 0;
   voiceResumeRadio = false;
+  dropCast();
   const Station* s = station(sound);
   if (s && WiFi.status() == WL_CONNECTED) {
     audioPlay(s->url);
@@ -415,10 +428,11 @@ static void drawRadioTime(time_t t) {
 
 static void drawStation() {
   const Station* s = station(cfg.radioIndex);
-  String name = s ? s->name : "-";
+  String name = castOn ? (castTitle.isEmpty() ? String("Cast") : castTitle) : s ? String(s->name) : String("-");
   if (name.length() > 24) name = name.substring(0, 23) + "~";
   ui::clearRect(lcd, 0, 44, lcd.width(), 60);
-  ui::label(lcd, name.c_str(), 160, 74);
+  if (castOn) ui::smallLabel(lcd, castPaused ? "DLNA - paused" : "DLNA", 160, 54, middle_center, ui::theme().accent);
+  ui::label(lcd, name.c_str(), 160, castOn ? 80 : 74);
 }
 
 static void showRadio() {
@@ -436,6 +450,7 @@ static void showRadio() {
 static void playRadio() {
   voiceStart = 0;
   voiceResumeRadio = false;
+  dropCast();
   const Station* s = station(cfg.radioIndex);
   radioOn = s != nullptr;
   if (s) audioPlay(s->url);
@@ -445,6 +460,7 @@ static void playRadio() {
 static void stopRadio() {
   voiceStart = 0;
   voiceResumeRadio = false;
+  dropCast();
   radioOn = false;
   audioStop();
 }
@@ -660,8 +676,8 @@ static void handleTap(int x, int y) {
       if (prevBtn.hit(x, y)) changeStation(-1);
       else if (nextBtn.hit(x, y)) changeStation(1);
       else if (playBtn().hit(x, y)) {
-        radioOn ? stopRadio() : playRadio();
-        playBtn().draw(lcd);
+        radioOn || castOn ? stopRadio() : playRadio();
+        showRadio();
       } else if (radioCloseBtn.hit(x, y)) {
         showClock();
       }
@@ -710,6 +726,25 @@ void loop() {
   }
 
   webLoop();
+  if (castOn && !castPaused) {
+    uint32_t ms = millis();
+    if (ms - castStart > 800 && audioRunning()) {
+      castLastHeard = ms;
+      if (!castHeard && audioPlaying()) {
+        castHeard = true;
+        if (screen == Screen::Radio) drawStation();
+      }
+    }
+    uint32_t pos, dur;
+    audioPosition(pos, dur);
+    uint32_t endGrace = dur > 0 && pos + 1 < dur ? CAST_MIDFILE_MS : CAST_END_MS;
+    if ((castHeard && ms - castLastHeard > endGrace) || (!castHeard && ms - castStart > CAST_START_MS)) {
+      Serial.printf("cast %s\n", castHeard ? "ended" : "failed to start");
+      dropCast();
+      audioStop();
+      if (screen == Screen::Radio || screen == Screen::Clock) refreshScreen();
+    }
+  }
   if (screen == Screen::Ringing) ring();
   if (screen == Screen::Clock && t >= TIME_VALID) tickClock(t);
   if (screen == Screen::Radio) drawRadioTime(t);
@@ -721,7 +756,9 @@ void loop() {
     else voiceStatus = "Played";
     audioStop();
     if (voiceResumeRadio) playRadio();
+    else if (voiceResumeCast) appCastPlay(castUrl.c_str(), castTitle.c_str());
     voiceResumeRadio = false;
+    voiceResumeCast = false;
     if (screen == Screen::Clock) showClock();
   }
   if (voiceFailUntil && millis() > voiceFailUntil) {
@@ -829,8 +866,12 @@ void appPinChanged() {
 void appPlayVoice(const char* path) {
   if (screen == Screen::Ringing) return appVoiceStatus("Alarm is ringing");
   previewUntil = 0;
-  if (!voiceStart) voiceResumeRadio = radioOn;
+  if (!voiceStart) {
+    voiceResumeRadio = radioOn;
+    voiceResumeCast = castOn && !castPaused;
+  }
   radioOn = false;
+  castOn = false;
   voiceStart = millis();
   voiceHeard = false;
   voiceStatus = "Playing";
@@ -865,3 +906,47 @@ void appRadioSelect(int index) {
   playRadio();
   if (screen == Screen::Radio || screen == Screen::Clock) refreshScreen();
 }
+
+bool appCastPlay(const char* url, const char* title) {
+  if (screen == Screen::Ringing) return false;
+  previewUntil = 0;
+  voiceStart = 0;
+  voiceResumeRadio = false;
+  voiceResumeCast = false;
+  radioOn = false;
+  castOn = true;
+  castPaused = false;
+  castHeard = false;
+  castStart = castLastHeard = millis();
+  castUrl = url;
+  castTitle = title;
+  audioPlay(url);
+  Serial.printf("cast: %s\n", title);
+  if (screen == Screen::Radio || screen == Screen::Clock) refreshScreen();
+  return true;
+}
+
+void appCastPause(bool pause) {
+  if (!castOn || castPaused == pause) return;
+  castPaused = pause;
+  castLastHeard = millis();
+  audioPause(pause);
+  if (screen == Screen::Radio) drawStation();
+}
+
+void appCastStop() {
+  voiceResumeCast = false;
+  if (!castOn) return;
+  dropCast();
+  audioStop();
+  if (screen == Screen::Radio || screen == Screen::Clock) refreshScreen();
+}
+
+CastState appCastState() {
+  if (voiceResumeCast) return CastState::Paused;
+  if (!castOn) return CastState::Stopped;
+  if (castPaused) return CastState::Paused;
+  return castHeard ? CastState::Playing : CastState::Loading;
+}
+
+const char* appCastTitle() { return castTitle.c_str(); }

@@ -10,6 +10,7 @@
 #include "config.h"
 #include "auth.hpp"
 #include "dlna.hpp"
+#include "mcp.hpp"
 #include "sounds.hpp"
 #include "weather.hpp"
 
@@ -637,7 +638,7 @@ static void handleAgent() {
               String("{\"on\":") + (authAgentEnabled() ? "true" : "false") + ",\"token\":\"" + authAgentToken() + "\"}");
 }
 
-static bool validStreamUrl(const String& u) {
+bool webValidStreamUrl(const String& u) {
   if (!(u.startsWith("http://") || u.startsWith("https://")) || u.length() < 12 || u.length() > 400) return false;
   for (size_t i = 0; i < u.length(); i++)
     if ((uint8_t)u[i] <= 0x20 || (uint8_t)u[i] >= 0x7F) return false;
@@ -647,7 +648,7 @@ static bool validStreamUrl(const String& u) {
 static void handlePlay() {
   if (!guard()) return;
   String url = server.arg("url"), title = server.arg("title");
-  if (!validStreamUrl(url)) return server.send(400, "text/plain", "url must be http(s), printable, 12-400 chars");
+  if (!webValidStreamUrl(url)) return server.send(400, "text/plain", "url must be http(s), printable, 12-400 chars");
   if (title.length() > 64) title = title.substring(0, 64);
   if (title.isEmpty()) title = url.substring(url.lastIndexOf('/') + 1).substring(0, 64);
   if (!appCastPlay(url.c_str(), title.c_str(), false)) return server.send(409, "text/plain", "Alarm or timer is ringing");
@@ -759,9 +760,10 @@ void webBegin() {
   if (running) return;
   static bool routed = false;
   if (!routed) {
-    const char* headers[] = {"Cookie", "SOAPACTION", "Content-Length", "Authorization"};
-    server.collectHeaders(headers, 4);
+    const char* headers[] = {"Cookie", "SOAPACTION", "Content-Length", "Authorization", "Origin"};
+    server.collectHeaders(headers, 5);
     dlnaRoutes(server);
+    mcpRoutes(server);
     server.on("/", HTTP_GET, [] {
       server.sendHeader("Cache-Control", "no-store");
       server.send_P(200, "text/html", PAGE);

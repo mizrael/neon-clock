@@ -31,6 +31,7 @@ Synthwave alarm clock and internet radio on a MCUFRIEND 2.4" 8-bit parallel TFT 
 - Phone page at `http://neonclock.local` (mDNS) or the clock's IP: alarms, timer, radio, voice, settings, with autosave
 - 4-digit PIN pairing (default 0000, can be changed or turned off)
 - Optional agent token (Bearer) for scripts, OTA and AI agents; off by default, regenerable
+- MCP server at `/mcp` so AI assistants can check status, set timers and alarms, play radio or a URL, and read the weather
 
 **Themes**
 - Neon Night, Sunset Chrome and Terminal on the clock and the web page; Soft Cards on the web
@@ -78,6 +79,56 @@ The bus runs at 8 MHz; keep the jumpers short (see [docs/notes/display.md](docs/
 4. In the web Settings tab, search your city for weather and pick a theme.
 
 Timezone is `CLOCK_TZ` in `include/config.h` (POSIX TZ string, default US Eastern). Anyone on the same WiFi can cast to the DLNA renderer, as with any network speaker; turn it off in Settings if you don't want that.
+
+## AI agents (MCP)
+
+Turn on **Agent access** in web Settings and copy the token. The clock speaks MCP over Streamable HTTP at `http://neonclock.local/mcp`.
+
+Copilot CLI, `~/.copilot/mcp-config.json` (or `/mcp add`):
+
+```json
+{
+  "mcpServers": {
+    "neon-clock": {
+      "type": "http",
+      "url": "http://neonclock.local/mcp",
+      "headers": { "Authorization": "Bearer <token>" },
+      "tools": ["*"]
+    }
+  }
+}
+```
+
+VS Code, `.vscode/mcp.json` (prompts for the token once):
+
+```json
+{
+  "inputs": [{ "type": "promptString", "id": "neon-token", "description": "Neon Clock agent token", "password": true }],
+  "servers": {
+    "neon-clock": {
+      "type": "http",
+      "url": "http://neonclock.local/mcp",
+      "headers": { "Authorization": "Bearer ${input:neon-token}" }
+    }
+  }
+}
+```
+
+Claude Desktop, through the `mcp-remote` bridge:
+
+```json
+{
+  "mcpServers": {
+    "neon-clock": {
+      "command": "npx",
+      "args": ["mcp-remote", "http://neonclock.local/mcp", "--allow-http", "--header", "Authorization:${AUTH}"],
+      "env": { "AUTH": "Bearer <token>" }
+    }
+  }
+}
+```
+
+Then ask, for example, "set a 12 minute timer on the clock" or "play the synthwave station". Anyone with the token can control the clock; regenerate it in Settings to revoke.
 
 ## Flash
 

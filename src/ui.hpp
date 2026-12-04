@@ -266,6 +266,12 @@ inline void hourglassIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
   lcd.fillTriangle(cx - 7, cy + 10, cx + 7, cy + 10, cx, cy, c);
 }
 
+inline void pencilIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
+  for (int d = -2; d <= 2; d++) lcd.drawLine(cx - 9 + d, cy + 9, cx + 7 + d, cy - 7, c);
+  lcd.fillTriangle(cx - 13, cy + 13, cx - 11, cy + 6, cx - 6, cy + 11, c);
+  lcd.fillRect(cx + 7, cy - 13, 6, 6, c);
+}
+
 inline void pauseIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
   lcd.fillRect(cx - 9, cy - 11, 6, 22, c);
   lcd.fillRect(cx + 3, cy - 11, 6, 22, c);

@@ -23,7 +23,7 @@
 static LGFX lcd;
 static LGFX_Sprite face(&lcd);
 
-enum class Screen { Clock, Settings, AlarmList, AlarmEdit, Ringing, Radio, Timer, TimerRing, Error };
+enum class Screen { Clock, Settings, AlarmList, AlarmEdit, Ringing, Radio, Timer, TimerSet, TimerRing, Error };
 enum class TimerState : uint8_t { Off, Running, Paused, Ringing };
 static TimerState timerState;
 static uint32_t kitchenEnd, timerLeft, timerRingStart, timerShown;
@@ -32,7 +32,8 @@ static const uint16_t TIMER_PRESETS[] = {5, 10, 15, 20, 30, 60};
 static const char* const TIMER_LABELS[] = {"5", "10", "15", "20", "30", "1h"};
 static const char* const TIMER_SOUNDS[TIMER_SOUND_COUNT] = {"Beep", "Chime", "Rising", "Bell", "Marimba", "Ring"};
 static const uint32_t TIMER_PREVIEW_MS = 3000;
-static const uint32_t TIMER_RING_MS = 120000, TIMER_MAX_MS = 99 * 60000UL + 59000;
+static const uint32_t TIMER_RING_MS = 120000, TIMER_MIN_S = 10, TIMER_MAX_S = 99 * 60 + 59, TIMER_MAX_MS = TIMER_MAX_S * 1000;
+static uint32_t customSec = 180;
 static Screen screen;
 static Config cfg;
 static AlarmList alarms;
@@ -128,6 +129,7 @@ static const ui::Button timerMinusBtn{10, 112, 90, 56, ui::minusIcon, TFT_WHITE}
 static const ui::Button timerPlusBtn{220, 112, 90, 56, ui::plusIcon, TFT_WHITE};
 static const ui::Button timerBackBtn{10, 190, 120, 46, ui::backIcon, TFT_WHITE};
 static const ui::Button timerCancelBtn{190, 190, 120, 46, ui::closeIcon, TFT_RED};
+static const ui::Button timerStartBtn{190, 190, 120, 46, ui::playIcon, TFT_GREEN};
 static const ui::Button timerSoundBtn{150, 190, 160, 46, ui::noteIcon, TFT_CYAN};
 static const ui::Button timerStopBtn{60, 140, 200, 90, ui::closeIcon, TFT_RED};
 static ui::Button radioBtn() { return {176, 0, 56, 56, ui::radioIcon, (uint16_t)(radioOn || castOn ? TFT_GREEN : TFT_LIGHTGREY)}; }
@@ -778,6 +780,13 @@ static void tickClock(time_t t) {
   drawTimerBadge();
 }
 
+static bool presetRect(int i, int& x, int& y, int& w) {
+  x = 10 + (i % 4) * 76;
+  y = 50 + (i / 4) * 66;
+  w = i == 6 ? 148 : 72;
+  return i <= 6;
+}
+
 static void drawTimerDigits(bool force) {
   uint32_t s = (timerRemaining() + 999) / 1000;
   if (!force && s == timerShown) return;
@@ -793,7 +802,11 @@ static void showTimer() {
   ui::clear(lcd);
   if (timerState == TimerState::Off) {
     ui::hourglassIcon(lcd, 160, 24, ui::dim(TFT_YELLOW));
-    for (int i = 0; i < 6; i++) ui::textButton(lcd, 10 + (i % 3) * 102, 50 + (i / 3) * 66, 96, 58, TIMER_LABELS[i], TFT_CYAN);
+    int bx, by, bw;
+    for (int i = 0; presetRect(i, bx, by, bw); i++) {
+      if (i < 6) ui::textButton(lcd, bx, by, bw, 58, TIMER_LABELS[i], TFT_CYAN);
+      else ui::Button{(int16_t)bx, (int16_t)by, (int16_t)bw, 58, ui::pencilIcon, TFT_YELLOW}.draw(lcd);
+    }
     ui::textButton(lcd, timerSoundBtn.x, timerSoundBtn.y, timerSoundBtn.w, timerSoundBtn.h, TIMER_SOUNDS[cfg.timerSound], TFT_YELLOW);
   } else {
     ui::hourglassIcon(lcd, 160, 16, ui::dim(TFT_YELLOW));
@@ -806,9 +819,28 @@ static void showTimer() {
   timerBackBtn.draw(lcd);
 }
 
-static void timerStart(uint32_t minutes) {
+static void timerStart(uint32_t seconds) {
   timerState = TimerState::Running;
-  kitchenEnd = millis() + minutes * 60000;
+  kitchenEnd = millis() + seconds * 1000;
+}
+
+static void drawCustomTime() {
+  char buf[8];
+  snprintf(buf, sizeof buf, "%02lu:%02lu", (unsigned long)(customSec / 60), (unsigned long)(customSec % 60));
+  ui::clearRect(lcd, 60, 35, 200, 50);
+  ui::bigLabel(lcd, buf, 160, 60, TFT_YELLOW);
+}
+
+static void showTimerSet() {
+  screen = Screen::TimerSet;
+  ui::clear(lcd);
+  hourUpBtn.draw(lcd);
+  minUpBtn.draw(lcd);
+  hourDownBtn.draw(lcd);
+  minDownBtn.draw(lcd);
+  timerBackBtn.draw(lcd);
+  timerStartBtn.draw(lcd);
+  drawCustomTime();
 }
 
 static void timerSetPaused(bool pause) {
@@ -880,6 +912,16 @@ static void changeBrightness(int delta) {
 }
 
 static void handleRepeatable(int x, int y) {
+  if (screen == Screen::TimerSet) {
+    int m = customSec / 60, s = customSec % 60 / 5 * 5;
+    if (hourUpBtn.hit(x, y)) m = m >= 99 ? 0 : m + 1;
+    else if (hourDownBtn.hit(x, y)) m = m <= 0 ? 99 : m - 1;
+    else if (minUpBtn.hit(x, y)) s = s >= 55 ? 0 : s + 5;
+    else if (minDownBtn.hit(x, y)) s = s <= 0 ? 55 : s - 5;
+    else return;
+    customSec = m * 60 + s;
+    return drawCustomTime();
+  }
   if (hourUpBtn.hit(x, y)) step(editAlarm.hour, 1, 0, 23);
   else if (hourDownBtn.hit(x, y)) step(editAlarm.hour, -1, 0, 23);
   else if (minUpBtn.hit(x, y)) step(editAlarm.minute, 1, 0, 59);
@@ -937,13 +979,13 @@ static void handleTap(int x, int y) {
         return showClock();
       }
       if (timerState == TimerState::Off) {
-        for (int i = 0; i < 6; i++) {
-          int bx = 10 + (i % 3) * 102, by = 50 + (i / 3) * 66;
-          if (x >= bx && x < bx + 96 && y >= by && y < by + 58) {
-            stopPreview();
-            timerStart(TIMER_PRESETS[i]);
-            return showTimer();
-          }
+        int bx, by, bw;
+        for (int i = 0; presetRect(i, bx, by, bw); i++) {
+          if (x < bx || x >= bx + bw || y < by || y >= by + 58) continue;
+          stopPreview();
+          if (i == 6) return showTimerSet();
+          timerStart(TIMER_PRESETS[i] * 60);
+          return showTimer();
         }
         if (timerSoundBtn.hit(x, y)) {
           appTimer("sound", (cfg.timerSound + 1) % TIMER_SOUND_COUNT);
@@ -959,6 +1001,16 @@ static void handleTap(int x, int y) {
       } else if (timerMinusBtn.hit(x, y) || timerPlusBtn.hit(x, y)) {
         timerAdjust(timerPlusBtn.hit(x, y) ? 60000 : -60000);
         drawTimerDigits(true);
+      }
+      break;
+    case Screen::TimerSet:
+      if (timerBackBtn.hit(x, y)) showTimer();
+      else if (timerStartBtn.hit(x, y)) {
+        customSec = std::max(customSec, TIMER_MIN_S);
+        timerStart(customSec);
+        showTimer();
+      } else {
+        handleRepeatable(x, y);
       }
       break;
     case Screen::TimerRing:
@@ -1082,7 +1134,7 @@ void loop() {
     }
   } else if (ev == Touch::Release && settingsPress) {
     if (!dragging) handleTap(pressX, pressY);
-  } else if (ev == Touch::Repeat && screen == Screen::AlarmEdit && pressScreen == Screen::AlarmEdit) {
+  } else if (ev == Touch::Repeat && screen == pressScreen && (screen == Screen::AlarmEdit || screen == Screen::TimerSet)) {
     handleRepeatable(x, y);
   }
 
@@ -1156,6 +1208,7 @@ static void refreshScreen() {
     case Screen::AlarmEdit: return drawAlarmEdit();
     case Screen::Radio: return showRadio();
     case Screen::Timer: return showTimer();
+    case Screen::TimerSet: return showTimerSet();
     case Screen::TimerRing: return drawTimerRing();
     default: return;
   }
@@ -1291,20 +1344,20 @@ void appSetUnits(uint8_t fahrenheit) {
   lastDrawn = 0;
 }
 
-bool appTimer(const String& action, long minutes) {
-  if (action == "start" && minutes >= 1 && minutes <= 99 && timerState != TimerState::Ringing) timerStart(minutes);
+bool appTimer(const String& action, long value) {
+  if (action == "start" && value >= TIMER_MIN_S && value <= TIMER_MAX_S && timerState != TimerState::Ringing) timerStart(value);
   else if (action == "pause" || action == "resume") timerSetPaused(action == "pause");
   else if (action == "cancel" && timerState != TimerState::Ringing) timerState = TimerState::Off;
   else if (action == "stop" && timerState == TimerState::Ringing) return stopTimerRing(), true;
-  else if (action == "sound" && minutes >= 0 && minutes < TIMER_SOUND_COUNT) {
-    cfg.timerSound = minutes;
+  else if (action == "sound" && value >= 0 && value < TIMER_SOUND_COUNT) {
+    cfg.timerSound = value;
     saveConfig(cfg);
-  } else if (action == "preview" && minutes >= 0 && minutes < TIMER_SOUND_COUNT && !anyRinging()) {
+  } else if (action == "preview" && value >= 0 && value < TIMER_SOUND_COUNT && !anyRinging()) {
     voiceStart = 0;
     voiceResumeRadio = false;
     dropCast();
     radioOn = false;
-    audioSynth((Synth)minutes);
+    audioSynth((Synth)value);
     previewUntil = millis() + TIMER_PREVIEW_MS;
     return true;
   }

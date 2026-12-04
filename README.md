@@ -11,7 +11,7 @@ Synthwave alarm clock and internet radio on a MCUFRIEND 2.4" 8-bit parallel TFT 
 - Up to 6 alarms, each with its own weekdays (none = once) and sound
 - Gentle wake-up per alarm: 60 s volume fade-in with a sunrise on screen
 - Snooze 9 min or stop, from the clock or the phone
-- Kitchen timer: 5/10/15/20/30 min or 1 h presets, ±1 min, pause, pick from 6 built-in sounds
+- Kitchen timer: 5/10/15/20/30 min or 1 h presets or any time from 0:10 to 99:59, ±1 min, pause, 6 built-in sounds
 
 **Sounds and voice**
 - Alarm sounds: Beep, Chime, Rising, an uploaded MP3/WAV, or a radio station
@@ -27,7 +27,7 @@ Synthwave alarm clock and internet radio on a MCUFRIEND 2.4" 8-bit parallel TFT 
 - City search, °C/°F, refresh every 30 min, greyed with its age when stale
 
 **Web control**
-- Phone page on the clock's IP: alarms, radio, voice, settings, with autosave
+- Phone page on the clock's IP: alarms, timer, radio, voice, settings, with autosave
 - 4-digit PIN pairing (default 0000, can be changed or turned off)
 
 **Themes**
@@ -46,9 +46,9 @@ Device frames are read back from the panel's RAM (`GET /api/screenshot`); web sh
 |---|---|---|---|---|
 | ![Clock face](docs/screenshots/device-clock.png) | ![Alarm list](docs/screenshots/device-alarms.png) | ![Settings](docs/screenshots/device-settings.png) | ![Radio](docs/screenshots/device-radio.png) | ![Timer](docs/screenshots/device-timer.png) |
 
-| Web alarms | Web radio | Web settings |
-|---|---|---|
-| <img src="docs/screenshots/web-alarms.png" width="200"> | <img src="docs/screenshots/web-radio.png" width="200"> | <img src="docs/screenshots/web-settings.png" width="200"> |
+| Web alarms | Web timer | Web radio | Web settings |
+|---|---|---|---|
+| <img src="docs/screenshots/web-alarms.png" width="200"> | <img src="docs/screenshots/web-timer.png" width="200"> | <img src="docs/screenshots/web-radio.png" width="200"> | <img src="docs/screenshots/web-settings.png" width="200"> |
 
 ## Wiring
 

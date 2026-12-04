@@ -5,6 +5,7 @@
 #include <WebServer.h>
 #include <WiFi.h>
 
+#include "config.h"
 #include "touch.hpp"
 #include "ui.hpp"
 
@@ -31,8 +32,10 @@ static void saveCreds(const String& ssid, const String& pass) {
 
 bool connectWifi(const String& ssid, const String& pass) {
   WiFi.mode(WIFI_STA);
+  WiFi.setHostname(HOSTNAME);
   WiFi.begin(ssid.c_str(), pass.c_str());
   bool ok = WiFi.waitForConnectResult(CONNECT_TIMEOUT_MS) == WL_CONNECTED;
+  if (ok) WiFi.enableIpV6();
   Serial.printf("WiFi %s: %s\n", ssid.c_str(), ok ? WiFi.localIP().toString().c_str() : "failed");
   if (!ok) WiFi.disconnect(true);
   return ok;

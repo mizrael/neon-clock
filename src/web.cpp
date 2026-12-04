@@ -1,11 +1,13 @@
 #include "web.hpp"
 
+#include <ESPmDNS.h>
 #include <LittleFS.h>
 #include <Update.h>
 #include <esp_ota_ops.h>
 #include <WebServer.h>
 
 #include "app.hpp"
+#include "config.h"
 #include "auth.hpp"
 #include "dlna.hpp"
 #include "sounds.hpp"
@@ -459,7 +461,9 @@ static void handleState() {
   if (w.valid)
     json += ",\"t\":" + String(w.temp, 1) + ",\"hi\":" + String(w.hi, 1) + ",\"lo\":" + String(w.lo, 1) + ",\"code\":" + String(w.code) +
             ",\"day\":" + String(w.day ? 1 : 0) + ",\"age\":" + String((millis() - w.at) / 1000);
-  json += "},\"fw\":\"" __DATE__ " " __TIME__ "\",\"slot\":\"" + String(esp_ota_get_running_partition()->label) + "\"";
+  char sha[9];
+  esp_ota_get_app_elf_sha256(sha, sizeof sha);
+  json += "},\"fw\":\"" + String(sha) + "\",\"slot\":\"" + String(esp_ota_get_running_partition()->label) + "\"";
   json += ",\"heap\":" + String(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)) + ",\"heapMin\":" +
           String(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
   json += ",\"ringing\":" + String(appRinging() ? "true" : "false");
@@ -753,12 +757,17 @@ void webBegin() {
   }
   server.begin();
   running = true;
+  if (MDNS.begin(HOSTNAME)) {
+    MDNS.setInstanceName("Neon Clock");
+    MDNS.addService("http", "tcp", 80);
+  }
   if (appConfig().dlna) dlnaBegin();
 }
 
 void webStop() {
   if (!running) return;
   dlnaStop();
+  MDNS.end();
   server.stop();
   running = false;
 }

@@ -6,6 +6,7 @@
 #include <WiFiClientSecure.h>
 #include <time.h>
 
+#include "app.hpp"
 #include "weather.hpp"
 
 extern const uint8_t CA_BUNDLE[] asm("_binary_certs_x509_crt_bundle_start");
@@ -70,7 +71,7 @@ static String body(const Event& e) {
     if (*p == '"' || *p == '\\') d += '\\';
     if ((uint8_t)*p >= 0x20) d += *p;
   }
-  return String("{\"event\":\"") + e.name + "\",\"time\":\"" + t + "\",\"detail\":\"" + d + "\"}";
+  return String("{\"event\":\"") + e.name + "\",\"device\":\"" + appConfig().name + "\",\"time\":\"" + t + "\",\"detail\":\"" + d + "\"}";
 }
 
 static void post(const String& target, const Event& e) {
@@ -85,7 +86,7 @@ static void post(const String& target, const Event& e) {
   http.setConnectTimeout(4000);
   http.setTimeout(4000);
   if (!(secure ? http.begin(tls, target) : http.begin(plain, target))) return;
-  String title = String("Neon Clock: ") + e.name;
+  String title = displayName(appConfig().name) + ": " + e.name;
   title.replace('_', ' ');
   http.addHeader("Content-Type", "application/json");
   http.addHeader("Title", title);

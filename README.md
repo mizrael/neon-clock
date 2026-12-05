@@ -81,6 +81,10 @@ The bus runs at 8 MHz; keep the jumpers short (see [docs/notes/display.md](docs/
 
 Timezone is `CLOCK_TZ` in `include/config.h` (POSIX TZ string, default US Eastern). Anyone on the same WiFi can cast to the DLNA renderer, as with any network speaker; turn it off in Settings if you don't want that.
 
+## Multiple clocks
+
+Every clock has a network name. A new board starts as `neonclock-<4 hex digits>` (from its MAC), so two clocks never clash; rename it in web Settings (Name) to something like `bedroom`, and it answers at `http://bedroom.local`, shows as "Neon Clock (bedroom)" in casting apps, and sends its name in webhooks. The WiFi setup network is `Clock-Setup-<4 hex digits>`. For OTA and agents, point at the right one: `CLOCK_HOST=bedroom.local pio run -e ota -t upload`, and use `http://bedroom.local/mcp`.
+
 ## AI agents (MCP)
 
 Turn on **Agent access** in web Settings and copy the token. The clock speaks MCP over Streamable HTTP at `http://neonclock.local/mcp`.
@@ -144,7 +148,7 @@ For phone push notifications with [ntfy](https://ntfy.sh), use `https://ntfy.sh/
 ~/.platformio/penv/bin/pio run -t upload -t monitor
 ```
 
-After the first USB flash, update over WiFi: `CLOCK_TOKEN=<token> pio run -e ota -t upload` (host defaults to `neonclock.local`), or use Firmware in web Settings. See [docs/notes/ota.md](docs/notes/ota.md).
+After the first USB flash, update over WiFi: `CLOCK_TOKEN=<token> pio run -e ota -t upload` (host defaults to `neonclock.local`; set `CLOCK_HOST` for another clock), or use Firmware in web Settings. See [docs/notes/ota.md](docs/notes/ota.md).
 
 The serial monitor prints the controller ID on boot; see [docs/notes/display.md](docs/notes/display.md).
 

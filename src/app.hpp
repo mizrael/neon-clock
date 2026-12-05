@@ -18,6 +18,7 @@ void appSetVolume(uint8_t level);
 void appSetBrightness(uint8_t level);
 void appSetTheme(uint8_t theme);
 void appSetDlna(bool on);
+void appSetName(const char* name);
 bool appShowScreen(const String& name);
 void appOta(int percent);
 bool appTimer(const String& action, long minutes);

@@ -48,8 +48,8 @@ Headers include `Title: Neon Clock: alarm ringing` and `Tags: alarm_clock`.
 
 ### ntfy push notifications
 
-1. Install the [ntfy](https://ntfy.sh) app and subscribe to a long, random topic, for example `neon-7f3c9a2e1b`.
-2. Set the webhook URL to `https://ntfy.sh/neon-7f3c9a2e1b` and switch it on.
+1. Install the [ntfy](https://ntfy.sh) app and subscribe to a long, random topic of your own (anyone who guesses it can read your notifications).
+2. Set the webhook URL to `https://ntfy.sh/<your-topic>` and switch it on.
 3. Press ▶: a "Neon Clock: test" notification arrives.
 
 The topic name is the only secret; anyone who knows it can read the notifications.

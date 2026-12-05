@@ -5,11 +5,11 @@
 #include <WebServer.h>
 #include <WiFi.h>
 
+#include "app.hpp"
 #include "config.h"
 #include "touch.hpp"
 #include "ui.hpp"
 
-static const char* AP_SSID = "Clock-Setup";
 static const uint32_t CONNECT_TIMEOUT_MS = 20000;
 
 bool loadCreds(String& ssid, String& pass) {
@@ -32,7 +32,7 @@ static void saveCreds(const String& ssid, const String& pass) {
 
 bool connectWifi(const String& ssid, const String& pass) {
   WiFi.mode(WIFI_STA);
-  WiFi.setHostname(HOSTNAME);
+  WiFi.setHostname(appConfig().name);
   WiFi.begin(ssid.c_str(), pass.c_str());
   bool ok = WiFi.waitForConnectResult(CONNECT_TIMEOUT_MS) == WL_CONNECTED;
   if (ok) WiFi.enableIpV6();
@@ -100,9 +100,10 @@ SetupResult runSetup(LGFX& lcd, bool cancellable) {
   WiFi.mode(WIFI_AP_STA);
   String options = scanOptions();
   String apPass = randomPassword();
-  WiFi.softAP(AP_SSID, apPass.c_str());
+  String apSsid = "Clock-Setup-" + macSuffix();
+  WiFi.softAP(apSsid.c_str(), apPass.c_str());
   IPAddress ip = WiFi.softAPIP();
-  Serial.printf("Setup AP %s at %s\n", AP_SSID, ip.toString().c_str());
+  Serial.printf("Setup AP %s at %s\n", apSsid.c_str(), ip.toString().c_str());
 
   DNSServer dns;
   dns.start(53, "*", ip);
@@ -130,7 +131,7 @@ SetupResult runSetup(LGFX& lcd, bool cancellable) {
   server.begin();
 
   ui::Button cancel{lcd.width() - 70, lcd.height() - 70, 60, 60, ui::backIcon, TFT_WHITE};
-  drawSetupScreen(lcd, "WIFI:T:WPA;S:" + String(AP_SSID) + ";P:" + apPass + ";;", cancellable ? &cancel : nullptr);
+  drawSetupScreen(lcd, "WIFI:T:WPA;S:" + apSsid + ";P:" + apPass + ";;", cancellable ? &cancel : nullptr);
 
   bool cancelled = false;
   while (!cancelled && !(submittedAt && millis() - submittedAt > 1500)) {

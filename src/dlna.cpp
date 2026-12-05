@@ -7,7 +7,6 @@
 #include "audio.hpp"
 #include "icon.hpp"
 
-static const char* NAME = "Neon Clock";
 static const IPAddress SSDP_ADDR(239, 255, 255, 250);
 static const uint16_t SSDP_PORT = 1900;
 static const uint32_t NOTIFY_MS = 30000;
@@ -91,7 +90,7 @@ static String service(const char* type, const char* id, const char* name) {
 
 static void sendDesc() {
   String x = String("<?xml version=\"1.0\"?><root xmlns=\"urn:schemas-upnp-org:device-1-0\"><specVersion><major>1</major><minor>0</minor></specVersion><device><deviceType>") +
-             DEVICE + "</deviceType><friendlyName>" + NAME +
+             DEVICE + "</deviceType><friendlyName>" + displayName(appConfig().name) +
              "</friendlyName><manufacturer>DIY</manufacturer><modelName>Neon Clock</modelName><modelNumber>1</modelNumber><UDN>" + uuid +
              "</UDN><dlna:X_DLNADOC xmlns:dlna=\"urn:schemas-dlna-org:device-1-0\">DMR-1.50</dlna:X_DLNADOC><presentationURL>http://" +
              WiFi.localIP().toString() + "/</presentationURL><iconList><icon><mimetype>image/png</mimetype><width>48</width><height>48</height>"
@@ -268,7 +267,7 @@ void dlnaBegin() {
   running = udp.beginMulticast(SSDP_ADDR, SSDP_PORT);
   if (running) notifyAll("ssdp:alive");
   lastNotify = millis() - NOTIFY_MS + 3000;
-  Serial.printf("DLNA %s as \"%s\"\n", running ? "started" : "failed", NAME);
+  Serial.printf("DLNA %s as \"%s\"\n", running ? "started" : "failed", appConfig().name);
 }
 
 void dlnaStop() {

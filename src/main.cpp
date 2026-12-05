@@ -1441,6 +1441,11 @@ bool appShowScreen(const String& name) {
 
 void appReadRows(int y, int h, uint16_t* rgb565) { lcd.readRect(0, y, lcd.width(), h, (lgfx::rgb565_t*)rgb565); }
 
+void appSetName(const char* name) {
+  strlcpy(cfg.name, name, sizeof cfg.name);
+  saveConfig(cfg);
+}
+
 void appSetDlna(bool on) {
   cfg.dlna = on;
   saveConfig(cfg);

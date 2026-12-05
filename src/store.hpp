@@ -1,5 +1,6 @@
 #pragma once
 
+#include <Arduino.h>
 #include <stdint.h>
 
 struct Config {
@@ -16,6 +17,7 @@ struct Config {
   float lat = 0, lon = 0;
   char place[32] = "";
   uint8_t timerSound = 3;
+  char name[25] = "";
 };
 
 static const uint8_t VOLUME_MAX = 10;
@@ -45,4 +47,7 @@ void loadAlarms(AlarmList& list, const Config& legacy);
 void saveAlarms(const AlarmList& list);
 uint32_t alarmsRevision();
 void loadConfig(Config& cfg);
+bool validName(const char* name);
+String macSuffix();
+String displayName(const char* name);
 void saveConfig(const Config& cfg);

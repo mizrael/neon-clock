@@ -1,12 +1,32 @@
 #include "store.hpp"
 
 #include <Preferences.h>
+#include <esp_mac.h>
 #include <math.h>
+
+bool validName(const char* name) {
+  size_t n = strnlen(name, 25);
+  if (n < 1 || n > 24 || name[0] == '-' || name[n - 1] == '-') return false;
+  for (size_t i = 0; i < n; i++)
+    if (!((name[i] >= 'a' && name[i] <= 'z') || (name[i] >= '0' && name[i] <= '9') || name[i] == '-')) return false;
+  return true;
+}
+
+String macSuffix() {
+  uint8_t mac[6];
+  esp_read_mac(mac, ESP_MAC_WIFI_STA);
+  char s[5];
+  snprintf(s, sizeof s, "%02x%02x", mac[4], mac[5]);
+  return s;
+}
+
+String displayName(const char* name) { return strcmp(name, "neonclock") == 0 ? String("Neon Clock") : "Neon Clock (" + String(name) + ")"; }
 
 void loadConfig(Config& cfg) {
   Preferences p;
   p.begin("clock", false);
-  size_t n = p.isKey("cfg") ? p.getBytesLength("cfg") : 0;
+  bool stored = p.isKey("cfg");
+  size_t n = stored ? p.getBytesLength("cfg") : 0;
   if (n > 0 && n <= sizeof(Config)) {
     Config c;
     if (p.getBytes("cfg", &c, n) == n && c.alarmHour < 24 && c.alarmMinute < 60 &&
@@ -17,6 +37,8 @@ void loadConfig(Config& cfg) {
   cfg.place[sizeof cfg.place - 1] = 0;
   if (!(fabsf(cfg.lat) <= 90 && fabsf(cfg.lon) <= 180)) cfg.place[0] = 0;
   if (cfg.timerSound >= TIMER_SOUND_COUNT) cfg.timerSound = 3;
+  cfg.name[sizeof cfg.name - 1] = 0;
+  if (!validName(cfg.name)) strlcpy(cfg.name, stored ? "neonclock" : ("neonclock-" + macSuffix()).c_str(), sizeof cfg.name);
 }
 
 void saveConfig(const Config& cfg) {

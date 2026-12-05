@@ -327,7 +327,7 @@ static bool allowedOrigin() {
   String host = o.substring(o.indexOf("://") + 3);
   int c = host.indexOf(':');
   if (c >= 0) host = host.substring(0, c);
-  return host == "neonclock.local" || host == WiFi.localIP().toString() || host == "localhost" || host == "127.0.0.1";
+  return host == String(appConfig().name) + ".local" || host == WiFi.localIP().toString() || host == "localhost" || host == "127.0.0.1";
 }
 
 static void handle() {
@@ -346,7 +346,7 @@ static void handle() {
     String v = req["params"]["protocolVersion"] | "";
     if (v != "2025-06-18" && v != "2025-03-26" && v != "2024-11-05") v = "2025-06-18";
     return reply(id, "{\"protocolVersion\":\"" + v +
-                         "\",\"capabilities\":{\"tools\":{\"listChanged\":false}},\"serverInfo\":{\"name\":\"neon-clock\",\"version\":\"1.0\"},"
+                         "\",\"capabilities\":{\"tools\":{\"listChanged\":false}},\"serverInfo\":{\"name\":\"" + String(appConfig().name) + "\",\"version\":\"1.0\"},"
                          "\"instructions\":\"Controls a bedside alarm clock with radio, kitchen timer and weather. Call get_status first.\"}");
   }
   if (method == "ping") return reply(id, "{}");

@@ -4,6 +4,8 @@ Synthwave alarm clock and internet radio on a MCUFRIEND 2.4" 8-bit parallel TFT 
 
 <img src="docs/photos/assembled-front.jpg" width="320" alt="Clock in its retro TV case">
 
+**[User guide](docs/guide/README.md):** getting started, the clock and web UI, HTTP API, AI agents, casting, notifications and troubleshooting.
+
 ## Features
 
 **Clock and alarms**

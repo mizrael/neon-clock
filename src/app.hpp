@@ -21,6 +21,7 @@ void appSetDlna(bool on);
 void appSetName(const char* name);
 bool appShowScreen(const String& name);
 void appOta(int percent);
+bool appReboot(uint32_t delayMs);
 bool appTimer(const String& action, long minutes);
 uint8_t appTimerState();
 const char* appTimerSoundName(int i);

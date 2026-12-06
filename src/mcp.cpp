@@ -28,6 +28,7 @@ static const char TOOLS[] PROGMEM = R"JSON([
 {"name":"snooze","description":"Snooze the ringing alarm for 9 minutes.","inputSchema":{"type":"object","properties":{}}},
 {"name":"stop_alarm","description":"Stop the ringing alarm or the ringing timer.","inputSchema":{"type":"object","properties":{}}},
 {"name":"play_url","description":"Play an http(s) audio stream or file (MP3, AAC, WAV, FLAC) on the clock. Stops the radio. Refused while an alarm or timer rings.","inputSchema":{"type":"object","properties":{"url":{"type":"string"},"title":{"type":"string"}},"required":["url"]}},
+{"name":"reboot","description":"Restart the clock (takes about 20 s). Settings and alarms are kept; a running timer is lost.","inputSchema":{"type":"object","properties":{}}},
 {"name":"get_weather","description":"Current weather at the configured place: temperature, today's high and low, conditions, units and age of the data.","inputSchema":{"type":"object","properties":{}}}
 ])JSON";
 
@@ -292,6 +293,10 @@ static bool call(const String& name, JsonObjectConst a, String& text) {
     if (appRinging()) return appRing(false), text = "Alarm stopped", true;
     if (appTimerState() == 3) return appTimer("stop", 0), text = "Timer stopped", true;
     return text = "Nothing is ringing", false;
+  }
+  if (name == "reboot") {
+    if (!appReboot(500)) return text = "Update in progress", false;
+    return text = "Restarting in a moment; back in about 20 s", true;
   }
   if (name == "play_url") {
     String url = a["url"] | "", title = a["title"] | "";

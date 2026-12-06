@@ -81,6 +81,7 @@ Common errors: **400** bad parameter (the text says which), **401** not authoriz
 | `POST /api/sound/del` | | Deletes it. |
 | `POST /api/voice` | multipart file, MP3/WAV/AAC/M4A/OGG ≤ 1 MB | Plays now. 409 while ringing. |
 | `GET /api/voice/last` | | The last voice message file, 404 if none. |
+| `POST /api/reboot` | | Restarts about 0.5 s after replying. 409 during a firmware update. |
 | `POST /api/screen` | `s` = `clock` · `alarms` · `timer` · `radio` · `settings` | Switches the clock's screen. 400 while ringing. |
 | `GET /api/screenshot` | | 320×240 24-bit BMP read back from the panel. |
 | `POST /api/ota` | multipart firmware `.bin` | Writes the other slot and restarts. 400 with the reason on a bad image. |

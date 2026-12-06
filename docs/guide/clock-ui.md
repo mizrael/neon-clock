@@ -67,3 +67,4 @@ Drag the list or use **▲/▼** to scroll; a short tap never scrolls.
 | Brightness | −/+ dims the whole screen. |
 | Theme | Cycles Neon Night, Sunset Chrome, Terminal. |
 | DLNA | Lets casting apps see the clock, or hides it. |
+| Restart | Tap the button, then tap again within 3 s (it turns red) to restart. Settings and alarms are kept; a running timer is lost. |

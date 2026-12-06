@@ -73,6 +73,7 @@ For several clocks, add one server per name (`http://bedroom.local/mcp`, …).
 | `snooze` | | Snoozes the ringing alarm 9 min |
 | `stop_alarm` | | Stops the ringing alarm or timer |
 | `play_url` | `url` http(s), `title` | Plays a stream or file |
+| `reboot` | | Restarts the clock (back in about 20 s) |
 
 Errors come back as tool results with `isError: true` and a sentence the agent can act on (for example "No station matches 'jazz'. Use list_stations.").
 

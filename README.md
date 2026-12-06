@@ -41,7 +41,7 @@ Synthwave alarm clock and internet radio on a MCUFRIEND 2.4" 8-bit parallel TFT 
 - One theme setting shared by every phone and the device
 
 **Settings**
-- Scrolling device Settings: WiFi, address and PIN, volume, brightness, theme, DLNA
+- Scrolling device Settings: WiFi, address and PIN, volume, brightness, theme, DLNA, restart
 - WiFi setup by scanning a QR code on the clock (soft AP + captive portal); credentials stay in NVS
 - Over-the-air updates with automatic rollback of a bad build
 

@@ -112,7 +112,8 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 <div class=card><form class=row id=nmf><i data-i=tag style="color:#ff2a6d"></i><input class=in id=nmv maxlength=24 autocapitalize=off autocomplete=off spellcheck=false pattern="[a-z0-9]([a-z0-9-]*[a-z0-9])?" aria-label="Clock name" title="Clock name"><span class=cap>.local</span><button class=ib data-i=check data-tip="Save name"></button></form></div>
 <div class=card><form class=row id=hkf><i data-i=send style="color:#ff2a6d"></i><input class=in id=hku type=url inputmode=url placeholder="Webhook URL" aria-label="Webhook URL" title="Webhook URL"><label class=sw data-tip="Webhook on"><input type=checkbox id=hko></label><button class=ib type=button id=hkt data-i=play data-tip="Send test"></button></form></div>
 <div class=card><div class=row><i data-i=upload style="color:#ff2a6d"></i><span class="grow cap" id=fws>Firmware</span><label class=ib data-tip="Upload firmware"><i data-i=upload></i><input type=file id=fw accept=".bin" hidden></label></div></div>
-<p class=ver>v27</p></div></main></div><div id=tip role=tooltip></div>
+<div class=card><div class=row><i data-i=retry style="color:#ff2a6d"></i><span class="grow cap" id=rbs>Restart clock</span><button class=ib id=rbb data-i=retry data-tip="Restart clock"></button></div></div>
+<p class=ver>v28</p></div></main></div><div id=tip role=tooltip></div>
 <script>
 const IC={bell:'M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11a6 6 0 0 0-5-5.9V4a1 1 0 0 0-2 0v1.1A6 6 0 0 0 6 11v5l-2 2v1h16v-1z',
 radio:'M3 8l14-5 .7 1.9L8.6 8H21v13H3zm5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm6-5h5v-2h-5zm0 4h5v-2h-5z',
@@ -166,6 +167,8 @@ $('agt').onchange=e=>agent(e.target.checked?'on':'off');$('agn').onclick=()=>con
 $('agk').onfocus=e=>{e.target.type='text';e.target.select()};$('agk').onblur=e=>e.target.type='password';
 $('agc').onclick=()=>{const k=$('agk');k.type='text';k.select();k.setSelectionRange(0,99);const ok=document.execCommand('copy');k.type='password';$('agc').dataset.tip=ok?'Copied':'Copy token';tipShow($('agc'))};
 addEventListener('hashchange',()=>{if(location.hash=='#settings'){agent();hook()}});if(location.hash=='#settings')setTimeout(()=>{agent();hook()},500);
+$('rbb').onclick=async()=>{if(!confirm('Restart the clock now?'))return;const r=await fetch('/api/reboot',{method:'POST'});if(!r.ok)return alert(await r.text());
+$('rbs').textContent='Restarting\u2026';await new Promise(z=>setTimeout(z,4000));for(let i=0;i<60;i++){try{const s=await fetch('/api/state',{cache:'no-store'});if(s.ok||s.status==401)return location.reload()}catch(e){}await new Promise(z=>setTimeout(z,2000))}$('rbs').textContent='Not back yet, reload later'};
 $('fw').onchange=e=>{const f=e.target.files[0];if(!f||!confirm('Install '+f.name+'? The clock restarts.'))return;const x=new XMLHttpRequest(),d=new FormData();d.append('fw',f);
 x.upload.onprogress=p=>$('fws').textContent=Math.round(p.loaded*100/p.total)+' %';x.onload=()=>{$('fws').textContent=x.status==200?'Restarting...':x.responseText;if(x.status==200)setTimeout(()=>location.reload(),20000)};
 x.onerror=()=>$('fws').textContent='Upload failed';x.open('POST','/api/ota');x.send(d);e.target.value=''};
@@ -679,6 +682,13 @@ static void handleHook() {
   server.send(200, "application/json", String("{\"on\":") + (hookOn() ? "true" : "false") + ",\"url\":\"" + jsonEscape(hookUrl().c_str()) + "\"}");
 }
 
+static void handleReboot() {
+  if (!guard()) return;
+  if (Update.isRunning() || !appReboot(500)) return server.send(409, "text/plain", "Update in progress");
+  server.sendHeader("Connection", "close");
+  ok();
+}
+
 static void handleScreen() {
   if (!guard()) return;
   if (!appShowScreen(server.arg("s"))) return server.send(400, "text/plain", "s must be clock, alarms, settings or radio");
@@ -831,6 +841,7 @@ void webBegin() {
     server.on("/api/play", HTTP_POST, handlePlay);
     server.on("/api/hook", HTTP_POST, handleHook);
     server.on("/api/name", HTTP_POST, handleName);
+    server.on("/api/reboot", HTTP_POST, handleReboot);
     server.on("/api/agent", HTTP_POST, handleAgent);
     server.on("/api/ota", HTTP_POST, otaDoneHandler, otaChunk);
     server.on("/api/timer", HTTP_POST, handleTimer);

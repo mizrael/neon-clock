@@ -44,6 +44,9 @@ static AlarmEntry editAlarm;
 static int editIndex;
 static int ringingIndex = -1;
 static bool deleteArmed;
+static uint32_t restartArmedAt, rebootAt;
+static void rebootTick();
+static void markFirmwareValid();
 static Screen pressScreen;
 static int lastNextMinute = -1;
 static Alarm alarmClock;
@@ -82,7 +85,7 @@ static const ui::Button setupBtn{180, 170, 120, 56, ui::wifiIcon, TFT_CYAN};
 
 static const ui::Button gearBtn{264, 0, 56, 56, ui::gearIcon, TFT_LIGHTGREY};
 
-static const int SET_HDR = 44, SET_ROW = 48, SET_ROWS = 6, SET_VIEW = 240 - SET_HDR, SET_MAX = SET_ROWS * SET_ROW - SET_VIEW;
+static const int SET_HDR = 44, SET_ROW = 48, SET_ROWS = 7, SET_VIEW = 240 - SET_HDR, SET_MAX = SET_ROWS * SET_ROW - SET_VIEW;
 static const int DRAG_DEADZONE = 8;
 static int setScroll, pressX, pressY, pressScroll;
 static bool dragging;
@@ -390,6 +393,11 @@ static void drawSettingsRow(lgfx::LovyanGFX& g, int row, int top) {
       ui::label(g, "DLNA", 52, cy, middle_left);
       ui::toggle(g, 258, cy - 15, cfg.dlna, TFT_CYAN);
       break;
+    case 6:
+      ui::retryIcon(g, 24, cy, ui::dim(restartArmedAt ? TFT_RED : TFT_WHITE));
+      ui::label(g, restartArmedAt ? "Tap again" : "Restart", 52, cy, middle_left);
+      rowBtn(rowRightBtn, top, ui::retryIcon, (uint16_t)(restartArmedAt ? TFT_RED : TFT_LIGHTGREY)).draw(g);
+      break;
   }
   if (row < SET_ROWS - 1) g.drawFastHLine(8, top + SET_ROW - 1, 300, ui::dim(TFT_DARKGREY));
 }
@@ -425,6 +433,7 @@ static void showSettings() {
 
 static void openSettings() {
   setScroll = 0;
+  restartArmedAt = 0;
   showSettings();
 }
 
@@ -978,6 +987,15 @@ static void settingsTap(int x, int y) {
     case 5:
       if (x >= 250) appSetDlna(!cfg.dlna);
       break;
+    case 6:
+      if (!right) break;
+      if (restartArmedAt) {
+        appReboot(0);
+      } else {
+        restartArmedAt = millis() | 1;
+        drawSettingsList();
+      }
+      break;
   }
 }
 
@@ -1111,6 +1129,12 @@ static void handleTap(int x, int y) {
 
 extern "C" bool verifyRollbackLater() { return true; }
 
+static void markFirmwareValid() {
+  esp_ota_img_states_t st;
+  if (esp_ota_get_state_partition(esp_ota_get_running_partition(), &st) == ESP_OK && st == ESP_OTA_IMG_PENDING_VERIFY)
+    esp_ota_mark_app_valid_cancel_rollback();
+}
+
 static void confirmFirmware() {
 #ifdef OTA_ROLLBACK_TEST
   if (millis() > 40000) ESP.restart();
@@ -1119,9 +1143,7 @@ static void confirmFirmware() {
   static bool done;
   if (done || millis() < 30000 || WiFi.status() != WL_CONNECTED) return;
   done = true;
-  esp_ota_img_states_t st;
-  if (esp_ota_get_state_partition(esp_ota_get_running_partition(), &st) == ESP_OK && st == ESP_OTA_IMG_PENDING_VERIFY)
-    esp_ota_mark_app_valid_cancel_rollback();
+  markFirmwareValid();
 }
 
 void setup() {
@@ -1224,6 +1246,7 @@ void loop() {
     if (screen == Screen::Settings) showSettings();
   }
   confirmFirmware();
+  rebootTick();
   hookLoop(screen != Screen::Updating);
   weatherLoop(!anyRinging() && screen != Screen::Updating);
   if (weatherTake()) lastDrawn = 0;
@@ -1426,6 +1449,27 @@ void appOta(int percent) {
   } else if (screen == Screen::Updating) {
     showClock();
   }
+}
+
+bool appReboot(uint32_t delayMs) {
+  if (screen == Screen::Updating) return false;
+  rebootAt = (millis() + delayMs) | 1;
+  return true;
+}
+
+static void rebootTick() {
+  if (restartArmedAt && millis() - restartArmedAt > 3000) {
+    restartArmedAt = 0;
+    if (screen == Screen::Settings) drawSettingsList();
+  }
+  if (!rebootAt || (int32_t)(millis() - rebootAt) < 0) return;
+  markFirmwareValid();
+  audioStop();
+  ui::clear(lcd);
+  ui::retryIcon(lcd, 160, 90, ui::dim(TFT_CYAN));
+  ui::label(lcd, "Restarting...", 160, 140);
+  delay(400);
+  ESP.restart();
 }
 
 bool appShowScreen(const String& name) {

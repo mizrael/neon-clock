@@ -19,6 +19,7 @@ void appSetBrightness(uint8_t level);
 void appSetTheme(uint8_t theme);
 void appSetDlna(bool on);
 void appSetAnimations(uint8_t on);
+void appSetMinimalFace(uint8_t on);
 uint32_t appFrameUs();
 uint32_t appLoopMs();
 void appSetName(const char* name);

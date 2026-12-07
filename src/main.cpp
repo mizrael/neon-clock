@@ -86,7 +86,7 @@ static const ui::Button setupBtn{180, 170, 120, 56, ui::wifiIcon, TFT_CYAN};
 
 static const ui::Button gearBtn{264, 0, 56, 56, ui::gearIcon, TFT_LIGHTGREY};
 
-static const int SET_HDR = 44, SET_ROW = 48, SET_ROWS = 8, SET_VIEW = 240 - SET_HDR, SET_MAX = SET_ROWS * SET_ROW - SET_VIEW;
+static const int SET_HDR = 44, SET_ROW = 48, SET_ROWS = 9, SET_VIEW = 240 - SET_HDR, SET_MAX = SET_ROWS * SET_ROW - SET_VIEW;
 static const int DRAG_DEADZONE = 8;
 static int setScroll, pressX, pressY, pressScroll;
 static bool dragging;
@@ -241,6 +241,10 @@ static void chromeDigits(LGFX_Sprite& g, int x0, int y0, int w, int h, uint16_t 
 static void formatAlarm(char* buf, size_t n, const AlarmEntry& a) { snprintf(buf, n, "%02u:%02u", a.hour, a.minute); }
 
 static char nextAlarmText[16];
+static bool iconsShown;
+static uint32_t iconsUntil;
+static const uint32_t ICONS_MS = 8000;
+static bool iconsHidden() { return cfg.minimalFace && !iconsShown; }
 static float floorPhase;
 static void floorOverlays(lgfx::LovyanGFX& g, int dy);
 
@@ -280,7 +284,8 @@ static void drawWeather(int y) {
   snprintf(temp, sizeof temp, "%d", toUnit(w.temp));
   face.setFont(&fonts::Font2);
   int x = 312 - face.textWidth(hl);
-  ui::smallLabel(face, hl, x, y, middle_left, stale ? TFT_DARKGREY : ui::theme().accent);
+  if (iconsHidden()) x = 320;
+  else ui::smallLabel(face, hl, x, y, middle_left, stale ? TFT_DARKGREY : ui::theme().accent);
   face.setFont(&fonts::FreeSansBold12pt7b);
   int tx = x - 10 - face.textWidth(temp);
   face.setTextDatum(middle_left);
@@ -290,14 +295,29 @@ static void drawWeather(int y) {
   ui::weatherIcon(face, tx - 16, y, w.code, w.day, stale);
 }
 
-static void showClock() {
-  screen = Screen::Clock;
-  lastDrawn = 0;
-  ui::clear(lcd);
+static void drawTopBar() {
+  if (iconsHidden()) return ui::clearRect(lcd, 0, 0, lcd.width(), FACE_Y);
   bellBtn().draw(lcd);
   radioBtn().draw(lcd);
   timerBtn().draw(lcd);
   gearBtn.draw(lcd);
+}
+
+static void setIcons(bool shown) {
+  iconsUntil = millis() + ICONS_MS;
+  if (shown == iconsShown) return;
+  iconsShown = shown;
+  if (screen != Screen::Clock || !cfg.minimalFace) return;
+  drawTopBar();
+  drawFloor();
+  lastDrawn = 0;
+}
+
+static void showClock() {
+  screen = Screen::Clock;
+  lastDrawn = 0;
+  ui::clear(lcd);
+  drawTopBar();
   lastNextMinute = -1;
   timerBadge = true;
 }
@@ -411,6 +431,11 @@ static void drawSettingsRow(lgfx::LovyanGFX& g, int row, int top) {
       ui::toggle(g, 258, cy - 15, cfg.animations, TFT_CYAN);
       break;
     case 7:
+      ui::minimalIcon(g, 24, cy, ui::dim(ui::rgb(255, 42, 109)));
+      ui::label(g, "Minimal face", 52, cy, middle_left);
+      ui::toggle(g, 258, cy - 15, cfg.minimalFace, TFT_CYAN);
+      break;
+    case 8:
       ui::retryIcon(g, 24, cy, ui::dim(restartArmedAt ? TFT_RED : TFT_WHITE));
       ui::label(g, restartArmedAt ? "Tap again" : "Restart", 52, cy, middle_left);
       rowBtn(rowRightBtn, top, ui::retryIcon, (uint16_t)(restartArmedAt ? TFT_RED : TFT_LIGHTGREY)).draw(g);
@@ -864,6 +889,7 @@ static void formatTimer(char* buf, size_t n) {
 }
 
 static void floorOverlays(lgfx::LovyanGFX& g, int dy) {
+  if (iconsHidden()) return;
   if (nextAlarmText[0]) {
     if (ui::theme().decor) g.fillRoundRect(96, 205 + dy, 128, 28, 6, ui::scale(ui::lerp(0, ui::theme().bands[0], 9, 10)));
     ui::bellIcon(g, 114, 218 + dy, ui::dim(TFT_YELLOW));
@@ -1087,6 +1113,9 @@ static void settingsTap(int x, int y) {
       if (x >= 250) appSetAnimations(!cfg.animations);
       break;
     case 7:
+      if (x >= 250) appSetMinimalFace(!cfg.minimalFace);
+      break;
+    case 8:
       if (!right) break;
       if (restartArmedAt) {
         appReboot(0);
@@ -1283,7 +1312,10 @@ void loop() {
   bool settingsPress = pressScreen == Screen::Settings && screen == Screen::Settings;
   if (ev == Touch::Tap) {
     pressScreen = screen;
-    if (screen == Screen::Settings) {
+    if (screen == Screen::Clock && iconsHidden()) {
+      setIcons(true);
+      pressScreen = Screen::Error;
+    } else if (screen == Screen::Settings) {
       pressX = x;
       pressY = y;
       pressScroll = setScroll;
@@ -1302,6 +1334,8 @@ void loop() {
     handleRepeatable(x, y);
   }
 
+  if (ev != Touch::None && screen == Screen::Clock && iconsShown) iconsUntil = millis() + ICONS_MS;
+  if (iconsShown && cfg.minimalFace && (int32_t)(millis() - iconsUntil) > 0) setIcons(false);
   time_t t = time(nullptr);
   if (t >= TIME_VALID) {
     int due = alarmClock.due(alarms, t);
@@ -1596,6 +1630,14 @@ void appReadRows(int y, int h, uint16_t* rgb565) { lcd.readRect(0, y, lcd.width(
 void appSetName(const char* name) {
   strlcpy(cfg.name, name, sizeof cfg.name);
   saveConfig(cfg);
+}
+
+void appSetMinimalFace(uint8_t on) {
+  cfg.minimalFace = on;
+  saveConfig(cfg);
+  iconsShown = false;
+  if (screen == Screen::Settings) drawSettingsList();
+  if (screen == Screen::Clock) showClock();
 }
 
 void appSetAnimations(uint8_t on) {

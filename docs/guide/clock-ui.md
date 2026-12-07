@@ -10,6 +10,12 @@ Tap targets are big on purpose; the panel is resistive, so press firmly.
 - **Middle:** time, then date on the left and weather on the right (icon, temperature, today's high/low). Weather older than an hour turns grey with its age.
 - **Bottom:** the next alarm, and on the left the timer countdown while one runs.
 
+### Minimal face
+
+![Minimal face](../screenshots/device-minimal.png)
+
+With **Minimal face** on (Settings), the clock shows only the time, date and temperature. Tap anywhere to bring back the icons, the next alarm and the timer; that first tap only reveals them. They hide again 8 seconds after your last touch. Alarms and the timer still ring as usual.
+
 ## Alarms
 
 ![Alarm list](../screenshots/device-alarms.png)
@@ -68,4 +74,5 @@ Drag the list or use **▲/▼** to scroll; a short tap never scrolls.
 | Theme | Cycles Neon Night, Sunset Chrome, Terminal. |
 | DLNA | Lets casting apps see the clock, or hides it. |
 | Animations | Turns the animated theme on or off (grid scroll and glow, chrome shine, terminal cursor). Paused at brightness 1 and on other screens. |
+| Minimal face | Shows only time, date and temperature until you tap. |
 | Restart | Tap the button, then tap again within 3 s (it turns red) to restart. Settings and alarms are kept; a running timer is lost. |

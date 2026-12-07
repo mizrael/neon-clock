@@ -51,6 +51,7 @@ Common errors: **400** bad parameter (the text says which), **401** not authoriz
 | `sounds[]` | Alarm sound ids: -1 Beep, -2 Chime, -3 Rising, -4 Custom (when uploaded), 0+ station index |
 | `wx` | Weather: `place`, `f` (°F), °C values `t`/`hi`/`lo`, WMO `code`, `day`, `age` in seconds. Absent values until the first fetch. |
 | `animations` | Animated themes on |
+| `minimalFace` | Minimal clock face on |
 | `perf` | `frameUs`: average animation frame time (0 when not animating); `loopMs`: longest main-loop pass in the last 5 s |
 | `fw`, `slot` | Running firmware hash and OTA slot |
 | `heap`, `heapMin` | Free internal RAM now / lowest since boot |
@@ -74,6 +75,7 @@ Common errors: **400** bad parameter (the text says which), **401** not authoriz
 | `POST /api/brightness` | `v` 1–5 | |
 | `POST /api/theme` | `v` 0–3 | |
 | `POST /api/animations` | `v` 0/1 | Animated themes on the clock and the page. |
+| `POST /api/minimal` | `v` 0/1 | Minimal clock face (time, date, temperature until tapped). |
 | `POST /api/units` | `v` 0 °C, 1 °F | |
 | `POST /api/place` | `lat` -90–90, `lon` -180–180, `name` 1–31 chars | Weather location; refetches. |
 | `POST /api/dlna` | `v` 0/1 | Off: byebye, `/dlna/*` returns 404, casts stop. |

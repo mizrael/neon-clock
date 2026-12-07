@@ -14,7 +14,7 @@ Tap targets are big on purpose; the panel is resistive, so press firmly.
 
 ![Minimal face](../screenshots/device-minimal.png)
 
-With **Minimal face** on (Settings), the clock shows only the time, date and temperature. Tap anywhere to bring back the icons, the next alarm and the timer; that first tap only reveals them. They hide again 8 seconds after your last touch. Alarms and the timer still ring as usual.
+With **Minimal face** on (Settings), the clock shows only the time, with the date and temperature on the top row. Tap anywhere to bring back the icons, the next alarm and the timer; that first tap only reveals them. They hide again 8 seconds after your last touch. Alarms and the timer still ring as usual.
 
 ## Alarms
 

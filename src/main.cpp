@@ -273,7 +273,7 @@ static void drawNextAlarm(time_t now) {
 
 static int toUnit(float c) { return lroundf(cfg.fahrenheit ? c * 9 / 5 + 32 : c); }
 
-static void drawWeather(int y) {
+static void drawWeather(lgfx::LovyanGFX& g, int y) {
   const Weather& w = weatherNow();
   uint32_t age = (millis() - w.at) / 1000;
   bool stale = age > 3600;
@@ -282,26 +282,53 @@ static void drawWeather(int y) {
   if (stale) snprintf(hl, sizeof hl, "%luh old", (unsigned long)(age / 3600));
   else snprintf(hl, sizeof hl, "%d/%d", toUnit(w.hi), toUnit(w.lo));
   snprintf(temp, sizeof temp, "%d", toUnit(w.temp));
-  face.setFont(&fonts::Font2);
-  int x = 312 - face.textWidth(hl);
+  g.setFont(&fonts::Font2);
+  int x = 312 - g.textWidth(hl);
   if (iconsHidden()) x = 320;
-  else ui::smallLabel(face, hl, x, y, middle_left, stale ? TFT_DARKGREY : ui::theme().accent);
-  face.setFont(&fonts::FreeSansBold12pt7b);
-  int tx = x - 10 - face.textWidth(temp);
-  face.setTextDatum(middle_left);
-  face.setTextColor(ui::dim(text));
-  face.drawString(temp, tx, y);
-  face.drawCircle(tx + face.textWidth(temp) + 3, y - 8, 2, ui::dim(text));
-  ui::weatherIcon(face, tx - 16, y, w.code, w.day, stale);
+  else ui::smallLabel(g, hl, x, y, middle_left, stale ? TFT_DARKGREY : ui::theme().accent);
+  g.setFont(&fonts::FreeSansBold12pt7b);
+  int tx = x - 10 - g.textWidth(temp);
+  g.setTextDatum(middle_left);
+  g.setTextColor(ui::dim(text));
+  g.drawString(temp, tx, y);
+  g.drawCircle(tx + g.textWidth(temp) + 3, y - 8, 2, ui::dim(text));
+  ui::weatherIcon(g, tx - 16, y, w.code, w.day, stale);
+}
+
+static String topRowShown;
+
+static void drawTopRow(bool force) {
+  time_t t = time(nullptr);
+  struct tm now;
+  localtime_r(&t, &now);
+  char date[24];
+  strftime(date, sizeof date, "%a %d %b", &now);
+  const Weather& w = weatherNow();
+  String sig = String(date) + (w.valid ? String(toUnit(w.temp)) + "/" + String(w.code) + "/" + String((millis() - w.at) / 3600000) : String("-")) + ui::themeIndex() +
+               ui::brightness();
+  if (!force && sig == topRowShown) return;
+  topRowShown = sig;
+  ui::clearRect(lcd, 0, 0, lcd.width(), FACE_Y);
+  int y = FACE_Y / 2;
+  lcd.setFont(&fonts::FreeSans12pt7b);
+  lcd.setTextDatum(middle_left);
+  lcd.setTextColor(ui::dim(ui::theme().text));
+  lcd.drawString(date, 8, y);
+  if (w.valid) drawWeather(lcd, y);
+  if (ui::theme().amber)
+    for (int yy = 0; yy < FACE_Y; yy += 3) lcd.drawFastHLine(0, yy, lcd.width(), TFT_BLACK);
 }
 
 static void drawTopBar() {
-  if (iconsHidden()) return ui::clearRect(lcd, 0, 0, lcd.width(), FACE_Y);
+  if (iconsHidden()) return drawTopRow(true);
+  ui::clearRect(lcd, 0, 0, lcd.width(), FACE_Y);
   bellBtn().draw(lcd);
   radioBtn().draw(lcd);
   timerBtn().draw(lcd);
   gearBtn.draw(lcd);
 }
+
+static void tickClock(time_t t);
 
 static void setIcons(bool shown) {
   iconsUntil = millis() + ICONS_MS;
@@ -311,6 +338,7 @@ static void setIcons(bool shown) {
   drawTopBar();
   drawFloor();
   lastDrawn = 0;
+  if (time(nullptr) >= TIME_VALID) tickClock(time(nullptr));
 }
 
 static void showClock() {
@@ -776,6 +804,8 @@ static int scanPrev = -1;
 
 static bool animating() { return cfg.animations && screen == Screen::Clock && cfg.brightness > 1; }
 
+static int timeY() { return iconsHidden() ? 66 : 44; }
+
 static void renderFace(const struct tm& now, uint32_t t, bool anim) {
   const ui::Theme& th = ui::theme();
   char buf[32];
@@ -785,37 +815,39 @@ static void renderFace(const struct tm& now, uint32_t t, bool anim) {
   int bob = anim && th.chrome ? (int)lroundf(3 * sinf(t * 6.2832f / 4000)) : 0;
   ui::sun(face, cx, face.height() + bob, 60, anim && !th.chrome ? (t / 20) % 300 : 0);
   face.setTextDatum(middle_center);
+  int ty = timeY();
 
   strftime(buf, sizeof buf, "%H:%M:%S", &now);
   face.setFont(&fonts::Font7);
   int glitch = anim && th.amber && t4 >= 2490 && t4 < 2656 ? (t4 < 2573 ? 5 : -4) : 0;
   int tx = cx + glitch;
   if (th.chrome) {
-    glowText(face, buf, tx, 44, th.glow, -2);
+    glowText(face, buf, tx, ty, th.glow, -2);
   } else if (th.amber) {
-    glowText(face, buf, tx, 44, th.glow, -1);
+    glowText(face, buf, tx, ty, th.glow, -1);
   } else {
     int pulse = anim ? 60 + (int)(40 * (0.5f + 0.5f * sinf(t * 6.2832f / 3000))) : 100;
-    glowText(face, buf, tx, 44, ui::lerp(0, th.glow, pulse, 100), 3);
+    glowText(face, buf, tx, ty, ui::lerp(0, th.glow, pulse, 100), 3);
   }
   uint16_t core = ui::scale(th.amber ? th.accent : 0xFFFF);
   face.setTextColor(core);
-  face.drawString(buf, tx, 44);
+  face.drawString(buf, tx, ty);
   int tw = face.textWidth(buf);
   if (th.chrome) {
     int shine = anim && t4 >= 2200 && t4 < 3400 ? -20 + (int)((t4 - 2200) * (tw + 60) / 1200) : -1000;
-    chromeDigits(face, cx - tw / 2, 20, tw, 48, core, shine == -1000 ? -1000 : cx - tw / 2 + shine);
+    chromeDigits(face, cx - tw / 2, ty - 24, tw, 48, core, shine == -1000 ? -1000 : cx - tw / 2 + shine);
   }
-  if (anim && th.amber && (t / 500) % 2 == 0) face.fillRect(cx + tw / 2 + 4, 22, 8, 44, core);
+  if (anim && th.amber && (t / 500) % 2 == 0) face.fillRect(cx + tw / 2 + 4, ty - 22, 8, 44, core);
 
   bool wx = weatherNow().valid;
   strftime(buf, sizeof buf, wx ? "%a %d %b" : "%a %d %b %Y", &now);
   face.setFont(&fonts::FreeSans12pt7b);
   face.setTextColor(ui::dim(th.text));
-  if (wx) {
+  if (iconsHidden()) {
+  } else if (wx) {
     face.setTextDatum(middle_left);
     face.drawString(buf, 8, 114);
-    drawWeather(114);
+    drawWeather(face, 114);
   } else {
     face.drawString(buf, cx, 114);
   }
@@ -860,15 +892,15 @@ static void animTick() {
   renderFace(faceTime, now, true);
   if (th.chrome) {
     pushFaceRect(98, 74, 124, 66);
-    if (t4 >= 2200 && t4 < 3400 + FRAME_MS) pushFaceRect(0, 18, 320, 52);
+    if (t4 >= 2200 && t4 < 3400 + FRAME_MS) pushFaceRect(0, timeY() - 26, 320, 52);
   } else if (th.amber) {
-    pushFaceRect(0, 10, 320, 64);
+    pushFaceRect(0, timeY() - 34, 320, 64);
     int y = t4 * face.height() / 4000, top = scanPrev < 0 || scanPrev > y ? y : scanPrev;
     pushFaceRect(0, top, 320, y - top + 1);
     if (scanPrev > y) pushFaceRect(0, scanPrev, 320, 1);
     scanPrev = y;
   } else {
-    pushFaceRect(16, 8, 288, 72);
+    pushFaceRect(16, timeY() - 36, 288, 72);
     pushFaceRect(98, 78, 124, 62);
     floorPhase = (now % 1000) / 1000.0f;
     drawFloor();
@@ -919,6 +951,7 @@ static void tickClock(time_t t) {
   struct tm now;
   localtime_r(&t, &now);
   drawClock(now);
+  if (iconsHidden()) drawTopRow(false);
   if (now.tm_min != lastNextMinute) {
     lastNextMinute = now.tm_min;
     drawNextAlarm(t);

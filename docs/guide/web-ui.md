@@ -51,7 +51,7 @@ If the alarms change on the clock or another phone while you're editing, the pag
 | Volume, Brightness | Sliders, applied on release. |
 | Custom sound | Upload an MP3 or WAV (up to 4 MB) to use as an alarm sound; trash removes it. |
 | City | Search a city for weather; the switch picks °C or °F. |
-| PIN | Type a new 4-digit PIN and press ✓; the switch turns pairing on or off. The cast row switches DLNA. |
+| PIN | Type a new 4-digit PIN and press ✓; the switch turns pairing on or off. The cast row switches DLNA; the wave row switches animations (clock and page; the page stays still if your device asks for reduced motion). |
 | Theme | Neon Night, Sunset Chrome, Terminal, Soft Cards. Every phone and the clock follow it. |
 | Name | The clock's network name: `<name>.local`, the casting name and the agent name. |
 | Webhook | URL, on/off switch and ▶ test. See [notifications](casting-and-notifications.md#notifications). |

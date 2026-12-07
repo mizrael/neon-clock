@@ -25,6 +25,7 @@
 
 static LGFX lcd;
 static LGFX_Sprite face(&lcd);
+static LGFX_Sprite floorStrip(&lcd);
 
 enum class Screen { Clock, Settings, AlarmList, AlarmEdit, Ringing, Radio, Timer, TimerSet, TimerRing, Updating, Error };
 enum class TimerState : uint8_t { Off, Running, Paused, Ringing };
@@ -85,7 +86,7 @@ static const ui::Button setupBtn{180, 170, 120, 56, ui::wifiIcon, TFT_CYAN};
 
 static const ui::Button gearBtn{264, 0, 56, 56, ui::gearIcon, TFT_LIGHTGREY};
 
-static const int SET_HDR = 44, SET_ROW = 48, SET_ROWS = 7, SET_VIEW = 240 - SET_HDR, SET_MAX = SET_ROWS * SET_ROW - SET_VIEW;
+static const int SET_HDR = 44, SET_ROW = 48, SET_ROWS = 8, SET_VIEW = 240 - SET_HDR, SET_MAX = SET_ROWS * SET_ROW - SET_VIEW;
 static const int DRAG_DEADZONE = 8;
 static int setScroll, pressX, pressY, pressScroll;
 static bool dragging;
@@ -221,37 +222,49 @@ static void glowText(lgfx::LovyanGFX& g, const char* text, int x, int y, uint16_
   }
 }
 
-static void chromeDigits(LGFX_Sprite& g, int x0, int y0, int w, int h, uint16_t marker) {
+static void chromeDigits(LGFX_Sprite& g, int x0, int y0, int w, int h, uint16_t marker, int shineX = -1000) {
+  uint16_t gold = ui::scale(ui::rgb(255, 210, 63)), white = ui::scale(0xFFFF);
   for (int y = 0; y < h; y++) {
     int f = y * 100 / h;
     uint16_t c = f < 45 ? ui::rgb(255, 255, 255) : f < 50 ? ui::rgb(127, 214, 255) : f < 54 ? ui::rgb(29, 58, 107)
                                                      : ui::lerp(ui::rgb(180, 210, 255), ui::rgb(233, 243, 255), f - 54, 46);
     c = ui::scale(c);
-    for (int x = x0; x < x0 + w; x++)
-      if (g.readPixel(x, y0 + y) == marker) g.drawPixel(x, y0 + y, c);
+    int band = shineX - y * 2 / 5;
+    for (int x = x0; x < x0 + w; x++) {
+      if (g.readPixel(x, y0 + y) != marker) continue;
+      int d = x - band;
+      g.drawPixel(x, y0 + y, d >= 4 && d < 8 ? white : d >= 0 && d < 12 ? gold : c);
+    }
   }
 }
 
 static void formatAlarm(char* buf, size_t n, const AlarmEntry& a) { snprintf(buf, n, "%02u:%02u", a.hour, a.minute); }
 
-static void clockFloor(int x, int w) {
-  lcd.setClipRect(x, 200, w, 40);
-  ui::grid(lcd, 200, 240);
-  lcd.clearClipRect();
+static char nextAlarmText[16];
+static float floorPhase;
+static void floorOverlays(lgfx::LovyanGFX& g, int dy);
+
+static void drawFloor() {
+  if (!floorStrip.getBuffer()) {
+    ui::grid(lcd, 200, 240);
+    return floorOverlays(lcd, 0);
+  }
+  if (ui::theme().decor) ui::grid(floorStrip, 0, 40, floorPhase);
+  else ui::background(floorStrip, 0, 0, floorStrip.width(), floorStrip.height(), 200);
+  floorOverlays(floorStrip, -200);
+  floorStrip.pushSprite(0, 200);
 }
 
 static void drawNextAlarm(time_t now) {
-  clockFloor(60, 260);
   time_t at;
-  if (now < TIME_VALID || !nextAlarm(alarms, now, at)) return;
-  struct tm a, n;
-  localtime_r(&at, &a);
-  localtime_r(&now, &n);
-  char buf[16];
-  strftime(buf, sizeof buf, a.tm_yday == n.tm_yday && a.tm_year == n.tm_year ? "%H:%M" : "%a %H:%M", &a);
-  if (ui::theme().decor) lcd.fillRoundRect(96, 205, 128, 28, 6, ui::scale(ui::lerp(0, ui::theme().bands[0], 9, 10)));
-  ui::bellIcon(lcd, 114, 218, ui::dim(TFT_YELLOW));
-  ui::label(lcd, buf, 134, 218, middle_left);
+  nextAlarmText[0] = 0;
+  if (now >= TIME_VALID && nextAlarm(alarms, now, at)) {
+    struct tm a, n;
+    localtime_r(&at, &a);
+    localtime_r(&now, &n);
+    strftime(nextAlarmText, sizeof nextAlarmText, a.tm_yday == n.tm_yday && a.tm_year == n.tm_year ? "%H:%M" : "%a %H:%M", &a);
+  }
+  drawFloor();
 }
 
 static int toUnit(float c) { return lroundf(cfg.fahrenheit ? c * 9 / 5 + 32 : c); }
@@ -281,7 +294,6 @@ static void showClock() {
   screen = Screen::Clock;
   lastDrawn = 0;
   ui::clear(lcd);
-  clockFloor(0, lcd.width());
   bellBtn().draw(lcd);
   radioBtn().draw(lcd);
   timerBtn().draw(lcd);
@@ -394,6 +406,11 @@ static void drawSettingsRow(lgfx::LovyanGFX& g, int row, int top) {
       ui::toggle(g, 258, cy - 15, cfg.dlna, TFT_CYAN);
       break;
     case 6:
+      ui::waveIcon(g, 24, cy, ui::dim(ui::rgb(255, 42, 109)));
+      ui::label(g, "Animations", 52, cy, middle_left);
+      ui::toggle(g, 258, cy - 15, cfg.animations, TFT_CYAN);
+      break;
+    case 7:
       ui::retryIcon(g, 24, cy, ui::dim(restartArmedAt ? TFT_RED : TFT_WHITE));
       ui::label(g, restartArmedAt ? "Tap again" : "Restart", 52, cy, middle_left);
       rowBtn(rowRightBtn, top, ui::retryIcon, (uint16_t)(restartArmedAt ? TFT_RED : TFT_LIGHTGREY)).draw(g);
@@ -726,27 +743,45 @@ static void ring() {
   }
 }
 
-static void drawClock(const struct tm& now) {
+static const uint32_t FRAME_MS = 83;
+static struct tm faceTime;
+static bool faceAnimated;
+static uint32_t lastFrame, frameUs, loopMs, loopMax, loopMark;
+static int scanPrev = -1;
+
+static bool animating() { return cfg.animations && screen == Screen::Clock && cfg.brightness > 1; }
+
+static void renderFace(const struct tm& now, uint32_t t, bool anim) {
   const ui::Theme& th = ui::theme();
   char buf[32];
   int cx = face.width() / 2;
+  uint32_t t4 = t % 4000;
   ui::background(face, 0, 0, face.width(), face.height(), FACE_Y);
-  ui::sun(face, cx, face.height(), 60);
+  int bob = anim && th.chrome ? (int)lroundf(3 * sinf(t * 6.2832f / 4000)) : 0;
+  ui::sun(face, cx, face.height() + bob, 60, anim && !th.chrome ? (t / 20) % 300 : 0);
   face.setTextDatum(middle_center);
 
   strftime(buf, sizeof buf, "%H:%M:%S", &now);
   face.setFont(&fonts::Font7);
+  int glitch = anim && th.amber && t4 >= 2490 && t4 < 2656 ? (t4 < 2573 ? 5 : -4) : 0;
+  int tx = cx + glitch;
   if (th.chrome) {
-    glowText(face, buf, cx, 44, th.glow, -2);
+    glowText(face, buf, tx, 44, th.glow, -2);
   } else if (th.amber) {
-    glowText(face, buf, cx, 44, th.glow, -1);
+    glowText(face, buf, tx, 44, th.glow, -1);
   } else {
-    glowText(face, buf, cx, 44, th.glow, 3);
+    int pulse = anim ? 60 + (int)(40 * (0.5f + 0.5f * sinf(t * 6.2832f / 3000))) : 100;
+    glowText(face, buf, tx, 44, ui::lerp(0, th.glow, pulse, 100), 3);
   }
   uint16_t core = ui::scale(th.amber ? th.accent : 0xFFFF);
   face.setTextColor(core);
-  face.drawString(buf, cx, 44);
-  if (th.chrome) chromeDigits(face, cx - face.textWidth(buf) / 2, 20, face.textWidth(buf), 48, core);
+  face.drawString(buf, tx, 44);
+  int tw = face.textWidth(buf);
+  if (th.chrome) {
+    int shine = anim && t4 >= 2200 && t4 < 3400 ? -20 + (int)((t4 - 2200) * (tw + 60) / 1200) : -1000;
+    chromeDigits(face, cx - tw / 2, 20, tw, 48, core, shine == -1000 ? -1000 : cx - tw / 2 + shine);
+  }
+  if (anim && th.amber && (t / 500) % 2 == 0) face.fillRect(cx + tw / 2 + 4, 22, 8, 44, core);
 
   bool wx = weatherNow().valid;
   strftime(buf, sizeof buf, wx ? "%a %d %b" : "%a %d %b %Y", &now);
@@ -761,9 +796,59 @@ static void drawClock(const struct tm& now) {
   }
   if (th.amber) {
     for (int y = 0; y < face.height(); y += 3) face.drawFastHLine(0, y, face.width(), TFT_BLACK);
+    if (anim) face.drawFastHLine(0, t4 * face.height() / 4000, face.width(), ui::scale(ui::lerp(0, th.accent, 4, 10)));
     ui::stripe(face, 1);
   }
+}
+
+static void pushFaceRect(int x, int y, int w, int h) {
+  lcd.setClipRect(x, FACE_Y + y, w, h);
   face.pushSprite(0, FACE_Y);
+  lcd.clearClipRect();
+}
+
+static void drawClock(const struct tm& now) {
+  faceTime = now;
+  renderFace(now, millis(), animating());
+  face.pushSprite(0, FACE_Y);
+}
+
+static void animTick() {
+  bool on = animating();
+  if (!on) {
+    if (faceAnimated && screen == Screen::Clock) {
+      faceAnimated = false;
+      lastDrawn = 0;
+      floorPhase = 0;
+      drawFloor();
+    }
+    faceAnimated = false;
+    return;
+  }
+  uint32_t now = millis();
+  if (now - lastFrame < FRAME_MS || lastDrawn == 0) return;
+  lastFrame = now;
+  faceAnimated = true;
+  uint32_t start = micros();
+  const ui::Theme& th = ui::theme();
+  uint32_t t4 = now % 4000;
+  renderFace(faceTime, now, true);
+  if (th.chrome) {
+    pushFaceRect(98, 74, 124, 66);
+    if (t4 >= 2200 && t4 < 3400 + FRAME_MS) pushFaceRect(0, 18, 320, 52);
+  } else if (th.amber) {
+    pushFaceRect(0, 10, 320, 64);
+    int y = t4 * face.height() / 4000, top = scanPrev < 0 || scanPrev > y ? y : scanPrev;
+    pushFaceRect(0, top, 320, y - top + 1);
+    if (scanPrev > y) pushFaceRect(0, scanPrev, 320, 1);
+    scanPrev = y;
+  } else {
+    pushFaceRect(16, 8, 288, 72);
+    pushFaceRect(98, 78, 124, 62);
+    floorPhase = (now % 1000) / 1000.0f;
+    drawFloor();
+  }
+  frameUs = (frameUs * 7 + (micros() - start)) / 8;
 }
 
 static uint32_t timerRemaining() {
@@ -778,17 +863,28 @@ static void formatTimer(char* buf, size_t n) {
   snprintf(buf, n, "%02lu:%02lu", (unsigned long)(s / 60), (unsigned long)(s % 60));
 }
 
+static void floorOverlays(lgfx::LovyanGFX& g, int dy) {
+  if (nextAlarmText[0]) {
+    if (ui::theme().decor) g.fillRoundRect(96, 205 + dy, 128, 28, 6, ui::scale(ui::lerp(0, ui::theme().bands[0], 9, 10)));
+    ui::bellIcon(g, 114, 218 + dy, ui::dim(TFT_YELLOW));
+    ui::label(g, nextAlarmText, 134, 218 + dy, middle_left);
+  }
+  if (voiceFailUntil) {
+    ui::voiceFailIcon(g, 22, 218 + dy);
+  } else if (timerState == TimerState::Running || timerState == TimerState::Paused) {
+    char buf[8];
+    formatTimer(buf, sizeof buf);
+    uint16_t c = timerState == TimerState::Paused ? TFT_DARKGREY : TFT_YELLOW;
+    ui::hourglassIcon(g, 12, 218 + dy, ui::dim(c));
+    ui::smallLabel(g, buf, 26, 218 + dy, middle_left, c);
+  }
+}
+
 static void drawTimerBadge() {
   bool on = timerState == TimerState::Running || timerState == TimerState::Paused;
   if (!on && !timerBadge) return;
   timerBadge = on;
-  clockFloor(0, 94);
-  if (!on) return;
-  char buf[8];
-  formatTimer(buf, sizeof buf);
-  uint16_t c = timerState == TimerState::Paused ? TFT_DARKGREY : TFT_YELLOW;
-  ui::hourglassIcon(lcd, 12, 218, ui::dim(c));
-  ui::smallLabel(lcd, buf, 26, 218, middle_left, c);
+  drawFloor();
 }
 
 static void tickClock(time_t t) {
@@ -988,6 +1084,9 @@ static void settingsTap(int x, int y) {
       if (x >= 250) appSetDlna(!cfg.dlna);
       break;
     case 6:
+      if (x >= 250) appSetAnimations(!cfg.animations);
+      break;
+    case 7:
       if (!right) break;
       if (restartArmedAt) {
         appReboot(0);
@@ -1161,6 +1260,8 @@ void setup() {
   lcd.init();
   lcd.setRotation(5);
   if (!face.createSprite(lcd.width(), 140)) Serial.println("face sprite alloc failed");
+  floorStrip.setPsram(true);
+  floorStrip.createSprite(lcd.width(), 40);
   printControllerId();
   ui::clear(lcd);
   if (audioBegin()) audioSetVolume(cfg.volume, VOLUME_MAX);
@@ -1169,6 +1270,15 @@ void setup() {
 
 void loop() {
   int x, y;
+  uint32_t loopNow = millis();
+  if (loopMark) loopMax = std::max(loopMax, loopNow - loopMark);
+  loopMark = loopNow;
+  static uint32_t loopWindow;
+  if (loopNow - loopWindow > 5000) {
+    loopMs = loopMax;
+    loopMax = 0;
+    loopWindow = loopNow;
+  }
   Touch ev = touchPoll(lcd, x, y);
   bool settingsPress = pressScreen == Screen::Settings && screen == Screen::Settings;
   if (ev == Touch::Tap) {
@@ -1252,6 +1362,7 @@ void loop() {
   if (weatherTake()) lastDrawn = 0;
   uint32_t until = millis() + 50;
   do {
+    animTick();
     webLoop();
     delay(2);
   } while ((int32_t)(until - millis()) > 0);
@@ -1373,10 +1484,7 @@ void appVoiceStatus(const char* status) {
   voiceStatus = status;
   Serial.printf("voice: %s\n", status);
   voiceFailUntil = millis() + 4000;
-  if (screen == Screen::Clock) {
-    clockFloor(0, 60);
-    ui::voiceFailIcon(lcd, 22, 218);
-  }
+  if (screen == Screen::Clock) drawFloor();
 }
 
 void appSetTheme(uint8_t theme) {
@@ -1489,6 +1597,15 @@ void appSetName(const char* name) {
   strlcpy(cfg.name, name, sizeof cfg.name);
   saveConfig(cfg);
 }
+
+void appSetAnimations(uint8_t on) {
+  cfg.animations = on;
+  saveConfig(cfg);
+  if (screen == Screen::Settings) drawSettingsList();
+}
+
+uint32_t appFrameUs() { return animating() ? frameUs : 0; }
+uint32_t appLoopMs() { return loopMs; }
 
 void appSetDlna(bool on) {
   cfg.dlna = on;

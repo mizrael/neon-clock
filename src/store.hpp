@@ -18,6 +18,7 @@ struct Config {
   char place[32] = "";
   uint8_t timerSound = 3;
   char name[25] = "";
+  bool animations = false;
 };
 
 static const uint8_t VOLUME_MAX = 10;

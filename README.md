@@ -39,6 +39,7 @@ Synthwave alarm clock and internet radio on a MCUFRIEND 2.4" 8-bit parallel TFT 
 **Themes**
 - Neon Night, Sunset Chrome and Terminal on the clock and the web page; Soft Cards on the web
 - One theme setting shared by every phone and the device
+- Optional animations: scrolling grid and glow, chrome shine, blinking terminal cursor (off by default)
 
 **Settings**
 - Scrolling device Settings: WiFi, address and PIN, volume, brightness, theme, DLNA, restart

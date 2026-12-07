@@ -67,4 +67,5 @@ Drag the list or use **▲/▼** to scroll; a short tap never scrolls.
 | Brightness | −/+ dims the whole screen. |
 | Theme | Cycles Neon Night, Sunset Chrome, Terminal. |
 | DLNA | Lets casting apps see the clock, or hides it. |
+| Animations | Turns the animated theme on or off (grid scroll and glow, chrome shine, terminal cursor). Paused at brightness 1 and on other screens. |
 | Restart | Tap the button, then tap again within 3 s (it turns red) to restart. Settings and alarms are kept; a running timer is lost. |

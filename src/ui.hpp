@@ -81,24 +81,29 @@ inline void clear(lgfx::LovyanGFX& lcd) { background(lcd, 0, 0, lcd.width(), lcd
 
 inline void clearRect(lgfx::LovyanGFX& lcd, int x, int y, int w, int h) { background(lcd, x, y, w, h, y); }
 
-inline void sun(lgfx::LovyanGFX& g, int cx, int baseY, int r) {
+inline void sun(lgfx::LovyanGFX& g, int cx, int baseY, int r, int drift = 0) {
   const Theme& t = theme();
   if (!t.decor) return;
   for (int dy = r; dy >= 0; dy--) {
     int f = r - dy;
-    if (f * 100 / r > 55 && ((f * 100 / r - 55) * 40 / 100) % 3 == 0) continue;
+    if (f * 100 / r > 55 && (((f * 100 / r - 55) * 40 + drift) / 100) % 3 == 0) continue;
     int dx = 0;
     while ((dx + 1) * (dx + 1) + dy * dy <= r * r) dx++;
     g.drawFastHLine(cx - dx, baseY - dy, 2 * dx + 1, scale(lerp(t.sunTop, t.sunBottom, f, r)));
   }
 }
 
-inline void grid(lgfx::LovyanGFX& lcd, int y0, int y1) {
+inline void grid(lgfx::LovyanGFX& lcd, int y0, int y1, float phase = 0) {
   const Theme& t = theme();
   if (!t.decor) return clearRect(lcd, 0, y0, lcd.width(), y1 - y0);
   lcd.fillRect(0, y0, lcd.width(), y1 - y0, scale(lerp(0, t.bands[0], 7, 10)));
   uint16_t c = scale(t.grid);
-  for (int y = y0, s = 3; y < y1; y += s, s += 2) lcd.drawFastHLine(0, y, lcd.width(), c);
+  for (int k = 0;; k++) {
+    float u = k + phase;
+    int y = y0 + (int)(u * u + 2 * u);
+    if (y >= y1) break;
+    lcd.drawFastHLine(0, y, lcd.width(), c);
+  }
   for (int k = -12; k <= 12; k++) lcd.drawLine(160 + k * 14, y0, 160 + k * 60, y1, c);
 }
 
@@ -275,6 +280,15 @@ inline void pencilIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
 inline void pauseIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
   lcd.fillRect(cx - 9, cy - 11, 6, 22, c);
   lcd.fillRect(cx + 3, cy - 11, 6, 22, c);
+}
+
+inline void waveIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
+  for (int row = -8; row <= 8; row += 8)
+    for (int x = -12; x < 12; x++) {
+      int y0 = cy + row + (int)(3 * sinf((x) * 0.5f)), y1 = cy + row + (int)(3 * sinf((x + 1) * 0.5f));
+      lcd.drawLine(cx + x, y0, cx + x + 1, y1, c);
+      lcd.drawLine(cx + x, y0 + 1, cx + x + 1, y1 + 1, c);
+    }
 }
 
 inline void upIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) { lcd.fillTriangle(cx - 11, cy + 6, cx + 11, cy + 6, cx, cy - 7, c); }

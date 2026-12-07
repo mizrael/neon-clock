@@ -282,6 +282,12 @@ inline void pauseIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
   lcd.fillRect(cx + 3, cy - 11, 6, 22, c);
 }
 
+inline void minimalIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
+  lcd.drawRoundRect(cx - 13, cy - 10, 27, 21, 3, c);
+  lcd.drawRoundRect(cx - 12, cy - 9, 25, 19, 3, c);
+  lcd.fillRect(cx - 7, cy - 2, 15, 4, c);
+}
+
 inline void waveIcon(lgfx::LovyanGFX& lcd, int cx, int cy, uint16_t c) {
   for (int row = -8; row <= 8; row += 8)
     for (int x = -12; x < 12; x++) {

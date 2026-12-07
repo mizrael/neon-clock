@@ -39,6 +39,7 @@ Synthwave alarm clock and internet radio on a MCUFRIEND 2.4" 8-bit parallel TFT 
 **Themes**
 - Neon Night, Sunset Chrome and Terminal on the clock and the web page; Soft Cards on the web
 - One theme setting shared by every phone and the device
+- Optional minimal face: just time, date and temperature; tap to show the controls
 - Optional animations: scrolling grid and glow, chrome shine, blinking terminal cursor (off by default)
 
 **Settings**
@@ -50,9 +51,9 @@ Synthwave alarm clock and internet radio on a MCUFRIEND 2.4" 8-bit parallel TFT 
 
 Device frames are read back from the panel's RAM (`GET /api/screenshot`); web shots are the real page. Network name, IP, PIN and city are masked.
 
-| Clock | Alarms | Settings | Radio | Timer |
-|---|---|---|---|---|
-| ![Clock face](docs/screenshots/device-clock.png) | ![Alarm list](docs/screenshots/device-alarms.png) | ![Settings](docs/screenshots/device-settings.png) | ![Radio](docs/screenshots/device-radio.png) | ![Timer](docs/screenshots/device-timer.png) |
+| Clock | Minimal | Alarms | Settings | Radio | Timer |
+|---|---|---|---|---|---|
+| ![Clock face](docs/screenshots/device-clock.png) | ![Minimal face](docs/screenshots/device-minimal.png) | ![Alarm list](docs/screenshots/device-alarms.png) | ![Settings](docs/screenshots/device-settings.png) | ![Radio](docs/screenshots/device-radio.png) | ![Timer](docs/screenshots/device-timer.png) |
 
 | Web alarms | Web timer | Web radio | Web settings |
 |---|---|---|---|

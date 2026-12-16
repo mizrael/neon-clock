@@ -11,7 +11,7 @@
 - [voice](voice.md): walkie-talkie voice messages from the phone
 - [cast](cast.md): DLNA renderer, protocol scope, priority, AirPlay decision
 - [weather](weather.md): Open-Meteo fetch, TLS roots, schedule, location and units
-- [ota](ota.md): over-the-air updates, rollback, upload script, version code
+- [ota](ota.md): over-the-air updates, rollback, upload script, version code, release workflow and signing
 - [mcp](mcp.md): MCP server for AI agents, auth, tools
 - [https](https.md): device key and certificate, pinning, HTTPS server on 443, port 80 limits
 - [dependencies](dependencies.md): pinned versions, local TLS backport and AES mitigation

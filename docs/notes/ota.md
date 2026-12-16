@@ -9,3 +9,12 @@
 - Upload: `pio run -e ota -t upload` (runs `scripts/ota.sh`; `CLOCK_HOST` defaults to `neonclock.local`, auth via a PIN-cookie file in `CLOCK_COOKIE`; the Bearer token no longer works on port 80), or the Firmware row in web Settings.
 - The device shows an Updating screen with a progress bar (from Content-Length) and stops audio first.
 - A user-requested restart (device Settings, `/api/reboot`, MCP `reboot`) marks a pending OTA image valid first: the UI was working, and without this a restart within 30 s of an update rolled back to the old build.
+
+## Releases
+
+- Release: Actions → release → Run workflow on `main` with `bump` or `version`; check commit, size and sha256 in the summary, then approve `release`. The publish job creates the `v*` tag; nobody pushes tags.
+- Only `mizrael` (actor and triggering actor) from `main`. Version is the highest `v*` tag or release plus the bump; anything not newer fails.
+- Jobs: `build` (hash-pinned `ci/requirements.txt`, `FW_VERSION_CODE`, provenance attestation) → `sign` (`release` environment, no checkout, key from `FW_SIGNING_KEY_1`) → `publish` (draft first, so a half-uploaded release is never latest).
+- `manifest.json` signs a 64-byte statement plus `neon-clock/esp32-s3-n16r8` with ECDSA P-256 (raw `r||s`, base64). The public key lives in `include/fw_keys.h` and as `FW_PUBKEY_1` in the workflow; the build fails if they differ or are empty.
+- The tag ruleset needs GitHub Actions as bypass actor (not set yet) so `publish`'s `GITHUB_TOKEN` can create the tag; only `publish` has `contents: write`.
+- Regenerate `ci/requirements.txt`: `uv pip compile --generate-hashes --python-version 3.12 --python-platform x86_64-manylinux_2_39` on `platformio==<version>`.

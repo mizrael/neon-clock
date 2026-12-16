@@ -8,6 +8,7 @@
 #include <freertos/semphr.h>
 #include <mbedtls/ssl_ciphersuites.h>
 #include <mutex>
+#include <unistd.h>
 
 #include "app.hpp"
 #include "auth.hpp"
@@ -274,6 +275,9 @@ void httpsBegin() {
   c.core_id = 1;
   c.task_priority = 1;
   c.open_fn = openSession;
+  c.close_fn = [](httpd_handle_t hd, int fd) {
+    if (httpd_sess_get_transport_ctx(hd, fd)) close(fd);
+  };
   stopping = false;
   if (!done || httpd_start(&server, &c) != ESP_OK) {
     stopping = true;

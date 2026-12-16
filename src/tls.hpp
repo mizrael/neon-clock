@@ -11,3 +11,4 @@ bool tlsRegenerate(const char* name);
 const uint8_t* tlsCert(size_t& len);
 uint32_t tlsKey();
 const char* tlsFingerprint();
+const char* tlsHostname();

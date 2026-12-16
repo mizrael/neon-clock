@@ -33,7 +33,7 @@ Common errors: **400** bad parameter (the text says which), **401** not authoriz
  "sounds":[{"id":-1,"name":"Beep"},{"id":-2,"name":"Chime"},{"id":-3,"name":"Rising"},{"id":0,"name":"Synthwave Radio"}],
  "custom":{"path":"/alarm.mp3","size":81234},"voice":"Played","voiceSeq":2,
  "wx":{"place":"Your City","f":false,"t":2.6,"hi":5.7,"lo":-1.3,"code":3,"day":1,"age":986},
- "fw":"6d1b2143","slot":"app1","heap":117132,"heapMin":49976}
+ "fw":"6d1b2143","slot":"app1","heap":117132,"heapMin":49976,"heapBlock":42996}
 ```
 
 | Field | Meaning |
@@ -50,7 +50,7 @@ Common errors: **400** bad parameter (the text says which), **401** not authoriz
 | `minimalFace` | Minimal clock face on |
 | `perf` | `frameUs`: average animation frame time (0 when not animating); `loopMs`: longest main-loop pass in the last 5 s |
 | `fw`, `slot` | Running firmware hash and OTA slot |
-| `heap`, `heapMin` | Free internal RAM now / lowest since boot |
+| `heap`, `heapMin`, `heapBlock` | Free internal RAM now, lowest since boot and largest contiguous free block, in bytes |
 
 ## Endpoints
 
@@ -86,7 +86,7 @@ Common errors: **400** bad parameter (the text says which), **401** not authoriz
 | `POST /api/screen` | `s` = `clock` · `alarms` · `timer` · `radio` · `settings` | Switches the clock's screen. 400 while ringing. |
 | `GET /api/screenshot` | | 320×240 24-bit BMP read back from the panel. |
 | `POST /api/ota` | multipart firmware `.bin` | Writes the other slot and restarts. 400 with the reason on a bad image. |
-| `POST /mcp` | | 403 on port 80. MCP is on `https://<name>.local/mcp`, see [MCP](mcp.md). |
+| `POST /mcp` | | 403 on port 80. The hint includes `https://<name>.local/mcp` only if the certificate matches the current name. See [MCP](mcp.md). |
 
 The DLNA endpoints under `/dlna/` are for casting apps; see [casting](casting-and-notifications.md).
 

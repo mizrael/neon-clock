@@ -825,7 +825,11 @@ void webBegin() {
     const char* headers[] = {"Cookie", "SOAPACTION", "Content-Length"};
     server.collectHeaders(headers, 3);
     dlnaRoutes(server);
-    server.on("/mcp", [] { server.send(403, "text/plain", "HTTPS only: https://" + WiFi.localIP().toString() + "/mcp"); });
+    server.on("/mcp", [] {
+      String host = String(appConfig().name) + ".local";
+      if (host != tlsHostname()) return server.send(403, "text/plain", "HTTPS only: check Settings > TLS");
+      server.send(403, "text/plain", "HTTPS only: https://" + host + "/mcp");
+    });
     server.on("/", HTTP_GET, [] {
       server.sendHeader("Cache-Control", "no-store");
       server.send_P(200, "text/html", PAGE);

@@ -13,6 +13,7 @@ static uint8_t cert[CERT_MAX];
 static size_t certLen;
 static psa_key_id_t key;
 static char fingerprint[65];
+static String certHost;
 static std::atomic_flag reserved = ATOMIC_FLAG_INIT;
 
 bool tlsTryReserve() {
@@ -38,6 +39,7 @@ static void dropKey() {
   if (key) psa_destroy_key(key);
   key = 0;
   fingerprint[0] = 0;
+  certHost.clear();
   certLen = 0;
 }
 
@@ -81,6 +83,7 @@ static bool writeCert(const char* name) {
   if (n <= 0) return false;
   memcpy(cert, buf + sizeof buf - n, n);
   certLen = n;
+  certHost = host;
   return true;
 }
 
@@ -127,6 +130,14 @@ bool tlsBegin(const char* name) {
   if (ok) {
     certLen = len - KEY_BYTES;
     memcpy(cert, blob + KEY_BYTES, certLen);
+    mbedtls_x509_crt crt;
+    mbedtls_x509_crt_init(&crt);
+    if (mbedtls_x509_crt_parse_der_nocopy(&crt, cert, certLen) == 0) {
+      const auto& san = crt.subject_alt_names.buf;
+      if (san.tag == (MBEDTLS_ASN1_CONTEXT_SPECIFIC | MBEDTLS_X509_SAN_DNS_NAME))
+        certHost = String(reinterpret_cast<const char*>(san.p), san.len);
+    }
+    mbedtls_x509_crt_free(&crt);
   }
   mbedtls_platform_zeroize(blob, sizeof blob);
   if (!exists) ok = create(name);
@@ -154,3 +165,5 @@ const uint8_t* tlsCert(size_t& len) {
 uint32_t tlsKey() { return key; }
 
 const char* tlsFingerprint() { return fingerprint; }
+
+const char* tlsHostname() { return certHost.c_str(); }

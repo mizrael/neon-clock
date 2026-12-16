@@ -16,5 +16,5 @@
 - Only `mizrael` (actor and triggering actor) from `main`. Version is the highest `v*` tag or release plus the bump; anything not newer fails.
 - Jobs: `build` (hash-pinned `ci/requirements.txt`, `FW_VERSION_CODE`, provenance attestation) → `sign` (`release` environment, no checkout, key from `FW_SIGNING_KEY_1`) → `publish` (draft first, so a half-uploaded release is never latest).
 - `manifest.json` signs a 64-byte statement plus `neon-clock/esp32-s3-n16r8` with ECDSA P-256 (raw `r||s`, base64). The public key lives in `include/fw_keys.h` and as `FW_PUBKEY_1` in the workflow; the build fails if they differ or are empty.
-- The tag ruleset needs GitHub Actions as bypass actor (not set yet) so `publish`'s `GITHUB_TOKEN` can create the tag; only `publish` has `contents: write`.
+- The "Protect release tags" ruleset blocks only `update` and `deletion` of `v*` (admin bypass), so `publish`'s `GITHUB_TOKEN` can create the tag but no tag can move afterwards. Personal-account rulesets reject GitHub Actions as a bypass actor. Only `publish` has `contents: write`.
 - Regenerate `ci/requirements.txt`: `uv pip compile --generate-hashes --python-version 3.12 --python-platform x86_64-manylinux_2_39` on `platformio==<version>`.

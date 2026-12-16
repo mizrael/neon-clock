@@ -1,4 +1,5 @@
 #include "weather.hpp"
+#include "tls.hpp"
 
 #include <HTTPClient.h>
 #include <WiFi.h>
@@ -100,6 +101,7 @@ static void task(void*) {
   }
   lastOk = ok;
   busy = false;
+  tlsRelease();
   vTaskDelete(nullptr);
 }
 
@@ -107,6 +109,7 @@ void weatherLoop(bool allowed) {
   const Config& c = appConfig();
   if (busy || hookBusy() || !allowed || !c.place[0] || WiFi.status() != WL_CONNECTED) return;
   if (tried && millis() - lastTry < (lastOk ? OK_MS : RETRY_MS)) return;
+  if (!tlsTryReserve()) return;
   tried = true;
   lastTry = millis();
   snprintf(url, sizeof url,
@@ -114,7 +117,11 @@ void weatherLoop(bool allowed) {
            "&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1",
            c.lat, c.lon);
   busy = true;
-  if (xTaskCreatePinnedToCore(task, "weather", 10240, nullptr, 1, nullptr, 0) != pdPASS) busy = false;
+  if (xTaskCreatePinnedToCore(task, "weather", 10240, nullptr, 1, nullptr, 0) != pdPASS) {
+    busy = false;
+    tlsRelease();
+    Serial.println("Weather task unavailable");
+  }
 }
 
 void weatherRefresh() {

@@ -4,22 +4,18 @@ Everything the web page does goes through this API on port 80. Bodies are form-e
 
 ```sh
 export CLOCK=http://neonclock.local
-export CLOCK_TOKEN=...   # from web Settings → Agent access
-alias clk='curl -sS -H "Authorization: Bearer $CLOCK_TOKEN"'
 ```
 
 ## Auth
 
-When the PIN is on (default), every `/api/*` call except `/api/pair` needs one of:
-
-- **PIN cookie:** `POST /api/pair pin=0000` sets an `HttpOnly` cookie `t=…`. Five wrong PINs lock pairing for a minute (403).
-- **Bearer token:** `Authorization: Bearer <64 hex>`, only while Agent access is on. Also required for `/mcp`.
+When the PIN is on (default), every `/api/*` call except `/api/pair` needs the **PIN cookie**: `POST /api/pair pin=0000` sets an `HttpOnly` cookie `t=…`. Five wrong PINs lock pairing for a minute (403). The agent Bearer token works only on `https://<name>.local/mcp`; port 80 refuses it.
 
 Missing or wrong credentials return **401** `Not paired`. With the PIN off, everything is open on the LAN.
 
 ```sh
 curl -c jar -d pin=0000 $CLOCK/api/pair     # cookie in ./jar
 curl -b jar $CLOCK/api/state
+alias clk='curl -sS -b jar'
 ```
 
 Common errors: **400** bad parameter (the text says which), **401** not authorized, **409** conflict (something is ringing, a list is full, or alarms changed elsewhere).
@@ -81,7 +77,7 @@ Common errors: **400** bad parameter (the text says which), **401** not authoriz
 | `POST /api/dlna` | `v` 0/1 | Off: byebye, `/dlna/*` returns 404, casts stop. |
 | `POST /api/name` | `n` 1–24 of `a-z 0-9 -`, not starting or ending with `-` | Renames live (mDNS, DLNA). |
 | `POST /api/hook` | `url` http(s) ≤ 200, `on` 0/1; or `a=test` | Returns `{"on","url"}`. Test is 409 when off. |
-| `POST /api/agent` | `a` = `on` · `off` · `new` (or empty to read) | Returns `{"on","token"}`. |
+| `POST /api/agent` | `a=off` to revoke, empty to read | Returns `{"on","fp"}` (certificate SHA-256). Pair only at `https://<name>.local/agent`. |
 | `POST /api/sound` | multipart file, MP3/WAV ≤ 4 MB | Custom alarm sound. |
 | `POST /api/sound/del` | | Deletes it. |
 | `POST /api/voice` | multipart file, MP3/WAV/AAC/M4A/OGG ≤ 1 MB | Plays now. 409 while ringing. |
@@ -90,7 +86,7 @@ Common errors: **400** bad parameter (the text says which), **401** not authoriz
 | `POST /api/screen` | `s` = `clock` · `alarms` · `timer` · `radio` · `settings` | Switches the clock's screen. 400 while ringing. |
 | `GET /api/screenshot` | | 320×240 24-bit BMP read back from the panel. |
 | `POST /api/ota` | multipart firmware `.bin` | Writes the other slot and restarts. 400 with the reason on a bad image. |
-| `POST /mcp` | JSON-RPC | See [MCP](mcp.md). Bearer token only. |
+| `POST /mcp` | | 403 on port 80. MCP is on `https://<name>.local/mcp`, see [MCP](mcp.md). |
 
 The DLNA endpoints under `/dlna/` are for casting apps; see [casting](casting-and-notifications.md).
 
@@ -106,5 +102,5 @@ REV=$(clk $CLOCK/api/state | jq .alarmRev)
 clk -d "rev=$REV&i=-1&h=7&m=15&days=31&on=1&s=-1&g=1" $CLOCK/api/alarm   # weekdays 07:15, gentle
 clk -d a=snooze $CLOCK/api/ring
 clk -o screen.bmp $CLOCK/api/screenshot
-clk -F fw=@.pio/build/ota/firmware.bin $CLOCK/api/ota  # same as: pio run -e ota -t upload
+clk -F fw=@.pio/build/ota/firmware.bin $CLOCK/api/ota  # same as: CLOCK_COOKIE=jar pio run -e ota -t upload
 ```

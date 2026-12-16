@@ -1,20 +1,27 @@
 # AI agents (MCP)
 
-The clock is a Model Context Protocol server at `http://<name>.local/mcp` (Streamable HTTP, plain JSON replies). Agents can read its status and control timers, alarms, radio and playback.
+The clock is a Model Context Protocol server at `https://<name>.local/mcp` (Streamable HTTP over TLS, plain JSON replies). Agents can read its status and control timers, alarms, radio and playback. Plain `http://` is refused, so the token never crosses the network unencrypted.
 
 ## Connect
 
-1. Web Settings → **Agent access**: switch it on and tap Copy.
-2. Add the server to your client.
+1. Web Settings → **Agent access**: tap the key to open `https://<name>.local/agent`. Check the browser certificate's SHA-256 prefix against the clock's **Settings → TLS** row before proceeding. If it matches, tap the lock on that row and enter the six-digit code on the HTTPS page within 60 seconds. Copy the token. The phone PIN does not work here.
+2. Save the clock's certificate and check it against the clock's Settings screen (the **TLS** row shows the first 8 hex digits):
 
-**Copilot CLI:** run `/mcp add` and enter type `http`, URL `http://neonclock.local/mcp`, header `Authorization: Bearer <token>`. Or edit `~/.copilot/mcp-config.json`:
+   ```sh
+   openssl s_client -connect neonclock.local:443 </dev/null 2>/dev/null | openssl x509 > ~/neonclock.pem
+   openssl x509 -in ~/neonclock.pem -noout -fingerprint -sha256
+   ```
+
+3. Add the server to your client and make it trust `~/neonclock.pem`. Node-based clients (Copilot CLI, VS Code, `mcp-remote`) read `NODE_EXTRA_CA_CERTS`; start them with `NODE_EXTRA_CA_CERTS=~/neonclock.pem`. The certificate names `<name>.local`, so use that host, not the IP.
+
+**Copilot CLI:** run `/mcp add` and enter type `http`, URL `https://neonclock.local/mcp`, header `Authorization: Bearer <token>`. Or edit `~/.copilot/mcp-config.json`:
 
 ```json
 {
   "mcpServers": {
     "neon-clock": {
       "type": "http",
-      "url": "http://neonclock.local/mcp",
+      "url": "https://neonclock.local/mcp",
       "headers": { "Authorization": "Bearer <token>" },
       "tools": ["*"]
     }
@@ -30,7 +37,7 @@ The clock is a Model Context Protocol server at `http://<name>.local/mcp` (Strea
   "servers": {
     "neon-clock": {
       "type": "http",
-      "url": "http://neonclock.local/mcp",
+      "url": "https://neonclock.local/mcp",
       "headers": { "Authorization": "Bearer ${input:neon-token}" }
     }
   }
@@ -44,14 +51,14 @@ The clock is a Model Context Protocol server at `http://<name>.local/mcp` (Strea
   "mcpServers": {
     "neon-clock": {
       "command": "npx",
-      "args": ["mcp-remote", "http://neonclock.local/mcp", "--allow-http", "--header", "Authorization:${AUTH}"],
-      "env": { "AUTH": "Bearer <token>" }
+      "args": ["mcp-remote", "https://neonclock.local/mcp", "--header", "Authorization:${AUTH}"],
+      "env": { "AUTH": "Bearer <token>", "NODE_EXTRA_CA_CERTS": "/Users/<you>/neonclock.pem" }
     }
   }
 }
 ```
 
-For several clocks, add one server per name (`http://bedroom.local/mcp`, …).
+For several clocks, add one server and one certificate per name (`https://bedroom.local/mcp`, …). After renaming a clock, regenerate its certificate (Settings → TLS, tap the regenerate button twice), verify it and save it again.
 
 ## Tools
 
@@ -85,4 +92,6 @@ Errors come back as tool results with `isError: true` and a sentence the agent c
 - "Play Virgin Rock 80 at volume 4." / "Stop the music."
 - "What's the weather like outside?"
 
-Anyone with the token can control the clock. Regenerate it in Settings to revoke all agents at once.
+Anyone with the token can control the clock. Revoke access in web Settings to invalidate the token for all agents. Pairing again without revoking returns the same token.
+
+One agent connection is served at a time; a new one closes the previous one. The first request on a connection pays the TLS handshake; keep the connection open for repeated calls.

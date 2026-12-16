@@ -14,6 +14,8 @@
 #include "sounds.hpp"
 #include "stations.hpp"
 #include "store.hpp"
+#include "https.hpp"
+#include "tls.hpp"
 #include "touch.hpp"
 #include "ui.hpp"
 #include "weather.hpp"
@@ -45,7 +47,7 @@ static AlarmEntry editAlarm;
 static int editIndex;
 static int ringingIndex = -1;
 static bool deleteArmed;
-static uint32_t restartArmedAt, rebootAt;
+static uint32_t restartArmedAt, certArmedAt, rebootAt;
 static void rebootTick();
 static void markFirmwareValid();
 static Screen pressScreen;
@@ -86,7 +88,7 @@ static const ui::Button setupBtn{180, 170, 120, 56, ui::wifiIcon, TFT_CYAN};
 
 static const ui::Button gearBtn{264, 0, 56, 56, ui::gearIcon, TFT_LIGHTGREY};
 
-static const int SET_HDR = 44, SET_ROW = 48, SET_ROWS = 9, SET_VIEW = 240 - SET_HDR, SET_MAX = SET_ROWS * SET_ROW - SET_VIEW;
+static const int SET_HDR = 44, SET_ROW = 48, SET_ROWS = 10, SET_VIEW = 240 - SET_HDR, SET_MAX = SET_ROWS * SET_ROW - SET_VIEW;
 static const int DRAG_DEADZONE = 8;
 static int setScroll, pressX, pressY, pressScroll;
 static bool dragging;
@@ -389,6 +391,8 @@ static void stationRemoved(int i) {
 static void connected() {
   configTzTime(CLOCK_TZ, NTP_SERVER);
   WiFi.setSleep(false);
+  authBegin();
+  if (!tlsKey() && !tlsBegin(cfg.name)) Serial.println("HTTPS identity unavailable");
   webBegin();
   showClock();
 }
@@ -463,7 +467,16 @@ static void drawSettingsRow(lgfx::LovyanGFX& g, int row, int top) {
       ui::label(g, "Minimal face", 52, cy, middle_left);
       ui::toggle(g, 258, cy - 15, cfg.minimalFace, TFT_CYAN);
       break;
-    case 8:
+    case 8: {
+      ui::lockIcon(g, 24, cy, ui::dim(certArmedAt ? TFT_RED : TFT_CYAN));
+      String label = tlsKey() ? String("TLS ") + String(tlsFingerprint()).substring(0, 8) : String("TLS error");
+      if (authPairingPin()[0]) label = String("PIN ") + authPairingPin();
+      ui::smallLabel(g, certArmedAt ? "Tap again" : label.c_str(), 52, cy, middle_left, TFT_CYAN);
+      if (tlsKey()) rowBtn(rowLeftBtn, top, ui::lockIcon, TFT_CYAN).draw(g);
+      rowBtn(rowRightBtn, top, ui::retryIcon, (uint16_t)(certArmedAt ? TFT_RED : TFT_LIGHTGREY)).draw(g);
+      break;
+    }
+    case 9:
       ui::retryIcon(g, 24, cy, ui::dim(restartArmedAt ? TFT_RED : TFT_WHITE));
       ui::label(g, restartArmedAt ? "Tap again" : "Restart", 52, cy, middle_left);
       rowBtn(rowRightBtn, top, ui::retryIcon, (uint16_t)(restartArmedAt ? TFT_RED : TFT_LIGHTGREY)).draw(g);
@@ -503,7 +516,7 @@ static void showSettings() {
 
 static void openSettings() {
   setScroll = 0;
-  restartArmedAt = 0;
+  restartArmedAt = certArmedAt = 0;
   showSettings();
 }
 
@@ -1149,6 +1162,25 @@ static void settingsTap(int x, int y) {
       if (x >= 250) appSetMinimalFace(!cfg.minimalFace);
       break;
     case 8:
+      if (WiFi.status() != WL_CONNECTED) break;
+      if (left && tlsKey()) {
+        certArmedAt = 0;
+        authStartPairing();
+        drawSettingsList();
+        break;
+      }
+      if (!right) break;
+      if (certArmedAt) {
+        certArmedAt = 0;
+        if (!httpsStop()) break;
+        if (!tlsRegenerate(cfg.name)) Serial.println("Certificate replacement failed");
+        httpsBegin();
+      } else {
+        certArmedAt = millis();
+      }
+      drawSettingsList();
+      break;
+    case 9:
       if (!right) break;
       if (restartArmedAt) {
         appReboot(0);
@@ -1314,13 +1346,13 @@ void setup() {
   loadConfig(cfg);
   loadAlarms(alarms, cfg);
   loadStations(stations);
-  authBegin();
   hookBegin();
   soundsBegin();
   ui::brightness() = cfg.brightness;
   ui::themeIndex() = cfg.theme;
   lcd.init();
   lcd.setRotation(5);
+  face.setPsram(true);
   if (!face.createSprite(lcd.width(), 140)) Serial.println("face sprite alloc failed");
   floorStrip.setPsram(true);
   floorStrip.createSprite(lcd.width(), 40);
@@ -1378,6 +1410,7 @@ void loop() {
   if (screen == Screen::TimerRing && millis() - timerRingStart > TIMER_RING_MS) stopTimerRing();
   if (screen == Screen::Timer && timerState != TimerState::Off) drawTimerDigits(false);
 
+  if (authExpirePairing()) appPinChanged();
   webLoop();
   if (castOn && !castPaused) {
     uint32_t ms = millis();
@@ -1633,8 +1666,8 @@ bool appReboot(uint32_t delayMs) {
 }
 
 static void rebootTick() {
-  if (restartArmedAt && millis() - restartArmedAt > 3000) {
-    restartArmedAt = 0;
+  if ((restartArmedAt && millis() - restartArmedAt > 3000) || (certArmedAt && millis() - certArmedAt > 3000)) {
+    restartArmedAt = certArmedAt = 0;
     if (screen == Screen::Settings) drawSettingsList();
   }
   if (!rebootAt || (int32_t)(millis() - rebootAt) < 0) return;

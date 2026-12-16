@@ -7,9 +7,8 @@
 #include <time.h>
 
 #include "app.hpp"
+#include "tls.hpp"
 #include "weather.hpp"
-
-extern const uint8_t CA_BUNDLE[] asm("_binary_certs_x509_crt_bundle_start");
 
 struct Event {
   char name[16];
@@ -17,7 +16,7 @@ struct Event {
   time_t at;
 };
 
-static const size_t URL_MAX = 200, HEAP_FLOOR = 60000;
+static const size_t URL_MAX = 200;
 static const time_t STALE_S = 60;
 static QueueHandle_t queue;
 static String url;
@@ -79,7 +78,7 @@ static void post(const String& target, const Event& e) {
   WiFiClient plain;
   bool secure = target.startsWith("https://");
   if (secure) {
-    tls.setCACertBundle(CA_BUNDLE);
+    tls.useBuiltinCACertBundle();
     tls.setHandshakeTimeout(5);
   }
   HTTPClient http;
@@ -98,16 +97,20 @@ static void post(const String& target, const Event& e) {
 static void task(void*) {
   Event e;
   String target = url;
-  while (heap_caps_get_free_size(MALLOC_CAP_INTERNAL) > HEAP_FLOOR && xQueueReceive(queue, &e, 0) == pdTRUE)
-    if (time(nullptr) - e.at < STALE_S) post(target, e);
+  if (xQueueReceive(queue, &e, 0) == pdTRUE && time(nullptr) - e.at < STALE_S) post(target, e);
   busy = false;
+  tlsRelease();
   vTaskDelete(nullptr);
 }
 
 void hookLoop(bool allowed) {
   if (busy || !queue || !uxQueueMessagesWaiting(queue)) return;
   if (!on || WiFi.status() != WL_CONNECTED) return (void)xQueueReset(queue);
-  if (!allowed || weatherBusy() || heap_caps_get_free_size(MALLOC_CAP_INTERNAL) <= HEAP_FLOOR) return;
+  if (!allowed || weatherBusy() || !tlsTryReserve()) return;
   busy = true;
-  if (xTaskCreatePinnedToCore(task, "hook", 10240, nullptr, 1, nullptr, 0) != pdPASS) busy = false;
+  if (xTaskCreatePinnedToCore(task, "hook", 10240, nullptr, 1, nullptr, 0) != pdPASS) {
+    busy = false;
+    tlsRelease();
+    Serial.println("Webhook task unavailable");
+  }
 }

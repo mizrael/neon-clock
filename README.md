@@ -32,8 +32,8 @@ Synthwave alarm clock and internet radio on a MCUFRIEND 2.4" 8-bit parallel TFT 
 **Web control**
 - Phone page at `http://neonclock.local` (mDNS) or the clock's IP: alarms, timer, radio, voice, settings, with autosave
 - 4-digit PIN pairing (default 0000, can be changed or turned off)
-- Optional agent token (Bearer) for scripts, OTA and AI agents; off by default, regenerable
-- MCP server at `/mcp` so AI assistants can check status, set timers and alarms, play radio or a URL, and read the weather
+- Optional agent token (Bearer) for AI agents, accepted only over HTTPS; off by default, regenerable
+- MCP server at `https://<name>.local/mcp` (certificate generated on the clock, pinned by fingerprint) so AI assistants can check status, set timers and alarms, play radio or a URL, and read the weather
 - Event webhook (alarm, snooze, timer, radio) to any http(s) URL, ntfy-ready
 
 **Themes**
@@ -87,57 +87,13 @@ Timezone is `CLOCK_TZ` in `include/config.h` (POSIX TZ string, default US Easter
 
 ## Multiple clocks
 
-Every clock has a network name. A new board starts as `neonclock-<4 hex digits>` (from its MAC), so two clocks never clash; rename it in web Settings (Name) to something like `bedroom`, and it answers at `http://bedroom.local`, shows as "Neon Clock (bedroom)" in casting apps, and sends its name in webhooks. The WiFi setup network is `Clock-Setup-<4 hex digits>`. For OTA and agents, point at the right one: `CLOCK_HOST=bedroom.local pio run -e ota -t upload`, and use `http://bedroom.local/mcp`.
+Every clock has a network name. A new board starts as `neonclock-<4 hex digits>` (from its MAC), so two clocks never clash; rename it in web Settings (Name) to something like `bedroom`, and it answers at `http://bedroom.local`, shows as "Neon Clock (bedroom)" in casting apps, and sends its name in webhooks. The WiFi setup network is `Clock-Setup-<4 hex digits>`. For OTA and agents, point at the right one: `CLOCK_HOST=bedroom.local pio run -e ota -t upload`, and use `https://bedroom.local/mcp`.
 
 ## AI agents (MCP)
 
-Turn on **Agent access** in web Settings and copy the token. The clock speaks MCP over Streamable HTTP at `http://neonclock.local/mcp`.
+Open **Agent access** in web Settings, verify the certificate against the clock and pair with the one-time code from **Settings → TLS**. MCP is served only at `https://<name>.local/mcp`. See [AI agents](docs/guide/mcp.md).
 
-Copilot CLI, `~/.copilot/mcp-config.json` (or `/mcp add`):
-
-```json
-{
-  "mcpServers": {
-    "neon-clock": {
-      "type": "http",
-      "url": "http://neonclock.local/mcp",
-      "headers": { "Authorization": "Bearer <token>" },
-      "tools": ["*"]
-    }
-  }
-}
-```
-
-VS Code, `.vscode/mcp.json` (prompts for the token once):
-
-```json
-{
-  "inputs": [{ "type": "promptString", "id": "neon-token", "description": "Neon Clock agent token", "password": true }],
-  "servers": {
-    "neon-clock": {
-      "type": "http",
-      "url": "http://neonclock.local/mcp",
-      "headers": { "Authorization": "Bearer ${input:neon-token}" }
-    }
-  }
-}
-```
-
-Claude Desktop, through the `mcp-remote` bridge:
-
-```json
-{
-  "mcpServers": {
-    "neon-clock": {
-      "command": "npx",
-      "args": ["mcp-remote", "http://neonclock.local/mcp", "--allow-http", "--header", "Authorization:${AUTH}"],
-      "env": { "AUTH": "Bearer <token>" }
-    }
-  }
-}
-```
-
-Then ask, for example, "set a 12 minute timer on the clock" or "play the synthwave station". Anyone with the token can control the clock; regenerate it in Settings to revoke.
+Then ask, for example, "set a 12 minute timer on the clock" or "play the synthwave station". Anyone with the token can control the clock; revoke access in web Settings.
 
 ## Notifications (webhook)
 
@@ -147,12 +103,14 @@ For phone push notifications with [ntfy](https://ntfy.sh), use `https://ntfy.sh/
 
 ## Flash
 
+To build without flashing, run `pio run -j 2`. The [TLS backport](docs/notes/dependencies.md) requires `curl` and downloads checksum-verified sources on the first build.
+
 ```sh
 ~/.platformio/penv/bin/pip install intelhex
 ~/.platformio/penv/bin/pio run -t upload -t monitor
 ```
 
-After the first USB flash, update over WiFi: `CLOCK_TOKEN=<token> pio run -e ota -t upload` (host defaults to `neonclock.local`; set `CLOCK_HOST` for another clock), or use Firmware in web Settings. See [docs/notes/ota.md](docs/notes/ota.md).
+After the first USB flash, update over WiFi: `curl -c jar -d pin=<PIN> http://neonclock.local/api/pair && CLOCK_COOKIE=jar pio run -e ota -t upload` (host defaults to `neonclock.local`; set `CLOCK_HOST` for another clock), or use Firmware in web Settings. See [docs/notes/ota.md](docs/notes/ota.md).
 
 The serial monitor prints the controller ID on boot; see [docs/notes/display.md](docs/notes/display.md).
 

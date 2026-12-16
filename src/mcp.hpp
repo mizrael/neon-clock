@@ -1,5 +1,13 @@
 #pragma once
 
-#include <WebServer.h>
+#include <Arduino.h>
 
-void mcpRoutes(WebServer& server);
+struct McpReply {
+  int status;
+  const char* type;
+  String body;
+  bool challenge;
+};
+
+bool allowedOrigin(const String& origin);
+McpReply mcpHandle(const String& body, const String& authorization, const String& origin);

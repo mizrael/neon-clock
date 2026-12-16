@@ -33,7 +33,7 @@ Common errors: **400** bad parameter (the text says which), **401** not authoriz
  "sounds":[{"id":-1,"name":"Beep"},{"id":-2,"name":"Chime"},{"id":-3,"name":"Rising"},{"id":0,"name":"Synthwave Radio"}],
  "custom":{"path":"/alarm.mp3","size":81234},"voice":"Played","voiceSeq":2,
  "wx":{"place":"Your City","f":false,"t":2.6,"hi":5.7,"lo":-1.3,"code":3,"day":1,"age":986},
- "fw":"6d1b2143","slot":"app1","heap":117132,"heapMin":49976,"heapBlock":42996}
+ "version":"v1.2.0","fw":"6d1b2143","slot":"app1","heap":117132,"heapMin":49976,"heapBlock":42996}
 ```
 
 | Field | Meaning |
@@ -49,6 +49,7 @@ Common errors: **400** bad parameter (the text says which), **401** not authoriz
 | `animations` | Animated themes on |
 | `minimalFace` | Minimal clock face on |
 | `perf` | `frameUs`: average animation frame time (0 when not animating); `loopMs`: longest main-loop pass in the last 5 s |
+| `version` | Firmware release, `vX.Y.Z`, or `dev` for a local build. Builds before this field omit it. |
 | `fw`, `slot` | Running firmware hash and OTA slot |
 | `heap`, `heapMin`, `heapBlock` | Free internal RAM now, lowest since boot and largest contiguous free block, in bytes |
 

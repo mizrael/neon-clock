@@ -35,7 +35,7 @@ bool connectWifi(const String& ssid, const String& pass) {
   WiFi.setHostname(appConfig().name);
   WiFi.begin(ssid.c_str(), pass.c_str());
   bool ok = WiFi.waitForConnectResult(CONNECT_TIMEOUT_MS) == WL_CONNECTED;
-  if (ok) WiFi.enableIpV6();
+  if (ok) WiFi.enableIPv6();
   Serial.printf("WiFi %s: %s\n", ssid.c_str(), ok ? WiFi.localIP().toString().c_str() : "failed");
   if (!ok) WiFi.disconnect(true);
   return ok;

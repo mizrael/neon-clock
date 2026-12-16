@@ -5,13 +5,16 @@
 #include <Update.h>
 #include <esp_ota_ops.h>
 #include <WebServer.h>
+#include <WiFi.h>
+#include <esp_app_desc.h>
 
 #include "app.hpp"
 #include "config.h"
 #include "auth.hpp"
 #include "dlna.hpp"
-#include "mcp.hpp"
+#include "https.hpp"
 #include "sounds.hpp"
+#include "tls.hpp"
 #include "weather.hpp"
 #include "webhook.hpp"
 
@@ -109,7 +112,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 <div class=card><form id=wf class=row><i data-i=place style="color:#ff2a6d"></i><input id=wq class=in placeholder="City"><button class=ib data-i=search data-tip="Find city"></button></form><div id=wr></div><div class=row><span class="grow cap" id=wp></span><span class=cap>&deg;C</span><label class=sw data-tip=Fahrenheit><input type=checkbox id=wu></label><span class=cap>&deg;F</span></div></div>
 <div class=card><form id=nf class=row><i data-i=lock style="color:#ff2a6d"></i><input id=np class=in inputmode=numeric maxlength=4 placeholder="New PIN" autocomplete=off><label class=sw data-tip="PIN on"><input type=checkbox id=pon></label><button class=ib data-i=check data-tip="Save PIN"></button></form><div class=row><i data-i=cast style="color:#ff2a6d"></i><span class=grow></span><label class=sw data-tip="DLNA casting"><input type=checkbox id=dln></label></div><div class=row><i data-i=wave style="color:#ff2a6d"></i><span class="grow cap">Animations</span><label class=sw data-tip="Animated theme"><input type=checkbox id=anm></label></div><div class=row><i data-i=minimal style="color:#ff2a6d"></i><span class="grow cap">Minimal clock face</span><label class=sw data-tip="Minimal clock face"><input type=checkbox id=mnf></label></div></div>
 <div class=card><div class=sws id=sws><button data-t=0 data-tip="Neon Night" style="background:linear-gradient(#0d0221 45%,#ff2a6d 46% 60%,#05d9e8 61%)"></button><button data-t=1 data-tip="Sunset Chrome" style="background:linear-gradient(#7a1f6e,#ff6b3d,#ffd23f)"></button><button data-t=2 data-tip=Terminal style="background:repeating-linear-gradient(0deg,#000 0 3px,#ffb000 3px 4px)"></button><button data-t=3 data-tip="Soft Cards" style="background:linear-gradient(135deg,#f4f1ee 50%,#c8102e 50%)"></button></div></div>
-<div class=card><div class=row><i data-i=key style="color:#ff2a6d"></i><span class="grow cap">Agent access</span><label class=sw data-tip="Agent token on"><input type=checkbox id=agt></label></div><div class=row id=agr style="margin-top:10px"><input class=in id=agk readonly aria-label="Agent token" title="Agent token" type=password><button class=ib id=agc data-i=copy data-tip="Copy token"></button><button class="ib dim" id=agn data-i=retry data-tip="New token"></button></div></div>
+<div class=card><div class=row><span class="grow cap">Agent access</span><code id=agf title="Certificate SHA-256"></code><a class=ib id=agk data-i=key data-tip="Pair over HTTPS" target=_blank rel=noopener></a><button class="ib dim" id=agn data-i=retry data-tip="Revoke token"></button></div></div>
 <div class=card><form class=row id=nmf><i data-i=tag style="color:#ff2a6d"></i><input class=in id=nmv maxlength=24 autocapitalize=off autocomplete=off spellcheck=false pattern="[a-z0-9]([a-z0-9-]*[a-z0-9])?" aria-label="Clock name" title="Clock name"><span class=cap>.local</span><button class=ib data-i=check data-tip="Save name"></button></form></div>
 <div class=card><form class=row id=hkf><i data-i=send style="color:#ff2a6d"></i><input class=in id=hku type=url inputmode=url placeholder="Webhook URL" aria-label="Webhook URL" title="Webhook URL"><label class=sw data-tip="Webhook on"><input type=checkbox id=hko></label><button class=ib type=button id=hkt data-i=play data-tip="Send test"></button></form></div>
 <div class=card><div class=row><i data-i=upload style="color:#ff2a6d"></i><span class="grow cap" id=fws>Firmware</span><label class=ib data-tip="Upload firmware"><i data-i=upload></i><input type=file id=fw accept=".bin" hidden></label></div></div>
@@ -156,17 +159,16 @@ if($('tsd').options.length!=T.sounds.length)$('tsd').replaceChildren(...T.sounds
 $('tpz').innerHTML=svg(run?'pause':'play');tip($('tpz'),run?'Pause timer':'Resume timer');$('tpz').onclick=()=>post('timer',{a:run?'pause':'resume'})}
 setInterval(renderTimer,1000);$('tcx').onclick=()=>post('timer',{a:'cancel'});$('tst').onclick=()=>post('timer',{a:'stop'});
 $('tcf').onsubmit=e=>{e.preventDefault();const s=(+$('tcm').value||0)*60+(+$('tcs').value||0);if(s<10||s>5999)return alert('0:10 to 99:59');post('timer',{a:'start',s})};
-$('nmf').onsubmit=async e=>{e.preventDefault();const n=$('nmv').value.trim().toLowerCase();if(n==S.name)return;if(!confirm('Rename to '+n+'.local? Bookmarks and agent configs using the old name stop working.'))return;
+$('nmf').onsubmit=async e=>{e.preventDefault();const n=$('nmv').value.trim().toLowerCase();if(n==S.name)return;if(!confirm('Rename to '+n+'.local? For HTTPS, regenerate the certificate on the clock and pair again.'))return;
 const r=await fetch('/api/name',{method:'POST',body:new URLSearchParams({n})});if(!r.ok)return alert(await r.text());if(location.hostname.endsWith('.local'))location.host=n+'.local';else refresh()};
 async function hook(d){const r=await fetch('/api/hook',{method:'POST',body:new URLSearchParams(d||{})});if(!r.ok)return alert(await r.text());const j=await r.json();
 if(document.activeElement!=$('hku'))$('hku').value=j.url;$('hko').checked=j.on}
 $('hko').onchange=e=>hook({url:$('hku').value.trim(),on:e.target.checked?1:0});$('hku').onchange=e=>hook({url:e.target.value.trim(),on:$('hko').checked?1:0});
 $('hkf').onsubmit=e=>{e.preventDefault();$('hku').blur()};$('hkt').onclick=async()=>{await hook({a:'test'});$('hkt').dataset.tip='Sent';tipShow($('hkt'))};
-async function agent(a){const r=await fetch('/api/agent',{method:'POST',body:new URLSearchParams(a?{a}:{})});if(!r.ok)return;const j=await r.json();
-$('agt').checked=j.on;$('agk').value=j.token;$('agr').style.display=j.on?'flex':'none'}
-$('agt').onchange=e=>agent(e.target.checked?'on':'off');$('agn').onclick=()=>confirm('Make a new token? Agents using the old one stop working.')&&agent('new');
-$('agk').onfocus=e=>{e.target.type='text';e.target.select()};$('agk').onblur=e=>e.target.type='password';
-$('agc').onclick=()=>{const k=$('agk');k.type='text';k.select();k.setSelectionRange(0,99);const ok=document.execCommand('copy');k.type='password';$('agc').dataset.tip=ok?'Copied':'Copy token';tipShow($('agc'))};
+async function agent(a){const r=await fetch('/api/agent',{method:'POST',body:new URLSearchParams(a?{a}:{})});if(!r.ok)return alert(await r.text());const j=await r.json();
+$('agk').href='https://'+location.hostname+'/agent';$('agf').textContent=j.fp.slice(0,8);$('agn').disabled=!j.on}
+$('agn').onclick=()=>confirm('Revoke agent access?')&&agent('off');
+addEventListener('focus',()=>{if(location.hash=='#settings')agent()});
 addEventListener('hashchange',()=>{if(location.hash=='#settings'){agent();hook()}});if(location.hash=='#settings')setTimeout(()=>{agent();hook()},500);
 $('rbb').onclick=async()=>{if(!confirm('Restart the clock now?'))return;const r=await fetch('/api/reboot',{method:'POST'});if(!r.ok)return alert(await r.text());
 $('rbs').textContent='Restarting\u2026';await new Promise(z=>setTimeout(z,4000));for(let i=0;i<60;i++){try{const s=await fetch('/api/state',{cache:'no-store'});if(s.ok||s.status==401)return location.reload()}catch(e){}await new Promise(z=>setTimeout(z,2000))}$('rbs').textContent='Not back yet, reload later'};
@@ -274,14 +276,7 @@ const d=new FormData();d.append('f',f,f.name);$('cs').textContent='Uploading...'
 refresh();setInterval(refresh,3000);
 </script>)HTML";
 
-static bool authorized() {
-  if (!authEnabled()) return true;
-  String bearer = server.header("Authorization");
-  if (bearer.startsWith("Bearer ") && authCheckAgent(bearer.substring(7))) return true;
-  String cookie = server.header("Cookie");
-  int i = cookie.indexOf("t=");
-  return i >= 0 && authCheckToken(cookie.substring(i + 2, i + 34));
-}
+static bool authorized() { return !authEnabled() || authCheckCookie(server.header("Cookie")); }
 
 static bool guard() {
   if (authorized()) return true;
@@ -489,10 +484,11 @@ static void handleState() {
     json += ",\"t\":" + String(w.temp, 1) + ",\"hi\":" + String(w.hi, 1) + ",\"lo\":" + String(w.lo, 1) + ",\"code\":" + String(w.code) +
             ",\"day\":" + String(w.day ? 1 : 0) + ",\"age\":" + String((millis() - w.at) / 1000);
   char sha[9];
-  esp_ota_get_app_elf_sha256(sha, sizeof sha);
+  esp_app_get_elf_sha256(sha, sizeof sha);
   json += "},\"fw\":\"" + String(sha) + "\",\"slot\":\"" + String(esp_ota_get_running_partition()->label) + "\"";
   json += ",\"heap\":" + String(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)) + ",\"heapMin\":" +
-          String(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
+          String(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL)) + ",\"heapBlock\":" +
+          String(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
   json += ",\"ringing\":" + String(appRinging() ? "true" : "false");
   json += ",\"timer\":{\"state\":" + String(appTimerState()) + ",\"left\":" + String(appTimerLeft()) + ",\"sound\":" + String(c.timerSound) + ",\"sounds\":[";
   for (int i = 0; i < TIMER_SOUND_COUNT; i++) json += String(i ? ",\"" : "\"") + appTimerSoundName(i) + "\"";
@@ -647,12 +643,13 @@ static void otaDoneHandler() {
 static void handleAgent() {
   if (!guard()) return;
   String a = server.arg("a");
-  if (a == "on" || a == "off") authAgentSet(a == "on");
-  else if (a == "new") authAgentRegenerate();
-  else if (!a.isEmpty()) return server.send(400, "text/plain", "a must be on, off or new");
+  if (a == "off") {
+    if (!authAgentSet(false)) return server.send(503, "text/plain", "Could not revoke access");
+    appPinChanged();
+  } else if (!a.isEmpty()) return server.send(403, "text/plain", "Pair over HTTPS");
   server.sendHeader("Cache-Control", "no-store");
   server.send(200, "application/json",
-              String("{\"on\":") + (authAgentEnabled() ? "true" : "false") + ",\"token\":\"" + authAgentToken() + "\"}");
+              String("{\"on\":") + (authAgentEnabled() ? "true" : "false") + ",\"fp\":\"" + tlsFingerprint() + "\"}");
 }
 
 bool webValidStreamUrl(const String& u) {
@@ -701,6 +698,7 @@ static void handleScreen() {
 
 static void handleScreenshot() {
   if (!guard()) return;
+  if (authPairingPin()[0]) return server.send(403, "text/plain", "Pairing in progress");
   const int W = 320, H = 240, ROWS = 8, ROW_BYTES = W * 3;
   const uint32_t size = 54 + ROW_BYTES * H;
   uint8_t head[54] = {'B', 'M'};
@@ -824,10 +822,14 @@ void webBegin() {
   if (running) return;
   static bool routed = false;
   if (!routed) {
-    const char* headers[] = {"Cookie", "SOAPACTION", "Content-Length", "Authorization", "Origin"};
-    server.collectHeaders(headers, 5);
+    const char* headers[] = {"Cookie", "SOAPACTION", "Content-Length"};
+    server.collectHeaders(headers, 3);
     dlnaRoutes(server);
-    mcpRoutes(server);
+    server.on("/mcp", [] {
+      String host = String(appConfig().name) + ".local";
+      if (host != tlsHostname()) return server.send(403, "text/plain", "HTTPS only: check Settings > TLS");
+      server.send(403, "text/plain", "HTTPS only: https://" + host + "/mcp");
+    });
     server.on("/", HTTP_GET, [] {
       server.sendHeader("Cache-Control", "no-store");
       server.send_P(200, "text/html", PAGE);
@@ -867,6 +869,7 @@ void webBegin() {
   }
   server.begin();
   running = true;
+  httpsBegin();
   announce();
   if (appConfig().dlna) dlnaBegin();
 }
@@ -874,6 +877,7 @@ void webBegin() {
 void webStop() {
   if (!running) return;
   dlnaStop();
+  httpsStop();
   MDNS.end();
   server.stop();
   running = false;
@@ -882,5 +886,6 @@ void webStop() {
 void webLoop() {
   if (!running) return;
   server.pump();
+  httpsLoop();
   dlnaLoop();
 }

@@ -19,7 +19,7 @@ iPhone AirPlay isn't supported.
 Send any http(s) stream or file to the clock:
 
 ```sh
-curl -H "Authorization: Bearer $CLOCK_TOKEN" --data-urlencode url=https://example.com/song.mp3 http://neonclock.local/api/play
+curl -b jar --data-urlencode url=https://example.com/song.mp3 http://neonclock.local/api/play   # jar from /api/pair, see the API page
 ```
 
 It follows the same rules as a cast and shows "URL" as the source. Agents can do the same with the [`play_url` tool](mcp.md#tools).

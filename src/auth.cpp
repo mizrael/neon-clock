@@ -3,7 +3,9 @@
 #include <Preferences.h>
 
 static String pin, token, agent;
-static bool agentOn;
+static char pairingPin[7];
+static uint32_t pairingStarted;
+static uint8_t attempts;
 static bool enabled = true;
 static const char* DEFAULT_PIN = "0000";
 static uint8_t failures;
@@ -41,38 +43,42 @@ void authBegin() {
     token = p.getString("token");
     enabled = p.getBool("on");
   }
+  agent = p.getString("tlsAgent", "");
   p.end();
   if (!has || !validPin(pin) || token.length() != 32) save(DEFAULT_PIN, true);
-  p.begin("auth", false);
-  agent = p.getString("agent", "");
-  agentOn = p.getBool("agentOn", false);
-  p.end();
-  if (agent.length() != 64) authAgentRegenerate();
 }
 
-static void saveAgent() {
-  Preferences p;
-  p.begin("auth", false);
-  p.putString("agent", agent);
-  p.putBool("agentOn", agentOn);
-  p.end();
-}
-
-bool authAgentEnabled() { return agentOn; }
+bool authAgentEnabled() { return agent.length() == 64; }
 String authAgentToken() { return agent; }
 
-void authAgentSet(bool on) {
-  agentOn = on;
-  saveAgent();
+bool authAgentSet(bool on) {
+  char buf[65] = "-";
+  if (on) {
+    for (int i = 0; i < 32; i++) snprintf(buf + 2 * i, 3, "%02x", (unsigned)(esp_random() & 255));
+  }
+  Preferences p;
+  bool ok = p.begin("auth", false) && p.putString("tlsAgent", buf) == strlen(buf);
+  p.end();
+  if (ok) {
+    agent = buf;
+    ok = agent == buf;
+  }
+  pairingPin[0] = 0;
+  return ok;
 }
 
-void authAgentRegenerate() {
-  uint8_t raw[32];
-  esp_fill_random(raw, sizeof raw);
-  char buf[65];
-  for (int i = 0; i < 32; i++) snprintf(buf + 2 * i, 3, "%02x", raw[i]);
-  agent = buf;
-  saveAgent();
+void authStartPairing() {
+  snprintf(pairingPin, sizeof pairingPin, "%06u", (unsigned)(esp_random() % 1000000));
+  pairingStarted = millis();
+  attempts = 5;
+}
+
+const char* authPairingPin() { return pairingPin; }
+
+bool authExpirePairing() {
+  if (!pairingPin[0] || millis() - pairingStarted < 60000) return false;
+  pairingPin[0] = 0;
+  return true;
 }
 
 String authPin() { return pin; }
@@ -109,6 +115,24 @@ bool authCheckPin(const String& candidate) {
   return false;
 }
 
-bool authCheckToken(const String& candidate) { return equal(candidate, token); }
+bool authPairAgent(const String& candidate) {
+  authExpirePairing();
+  if (!pairingPin[0]) return false;
+  bool ok = equal(candidate, pairingPin);
+  if (--attempts == 0 || ok) pairingPin[0] = 0;
+  return ok;
+}
 
-bool authCheckAgent(const String& bearer) { return agentOn && agent.length() == 64 && equal(bearer, agent); }
+bool authCheckCookie(const String& header) {
+  int i = 0;
+  while (i < (int)header.length()) {
+    while (header[i] == ' ') i++;
+    int end = header.indexOf(';', i);
+    if (end < 0) end = header.length();
+    if (header.startsWith("t=", i)) return token.length() == 32 && equal(header.substring(i + 2, end), token);
+    i = end + 1;
+  }
+  return false;
+}
+
+bool authCheckAgent(const String& bearer) { return authAgentEnabled() && equal(bearer, agent); }

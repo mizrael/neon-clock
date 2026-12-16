@@ -10,8 +10,6 @@
 #include "weather.hpp"
 #include "web.hpp"
 
-static WebServer* web;
-
 static const char TOOLS[] PROGMEM = R"JSON([
 {"name":"get_status","description":"Current clock state: local time, whether an alarm or timer is ringing, timer, what is playing, volume, next alarm and weather.","inputSchema":{"type":"object","properties":{}}},
 {"name":"set_timer","description":"Start the kitchen countdown timer (replaces a running one). Give minutes, seconds, or both; total must be 10 s to 99 min 59 s.","inputSchema":{"type":"object","properties":{"minutes":{"type":"integer","minimum":0,"maximum":99},"seconds":{"type":"integer","minimum":0,"maximum":5999}}}},
@@ -308,45 +306,42 @@ static bool call(const String& name, JsonObjectConst a, String& text) {
   return text = "Unknown tool: " + name, false;
 }
 
-static void reply(JsonVariantConst id, const String& result) {
+static McpReply text(int status, const char* body, bool challenge = false) { return {status, "text/plain", body, challenge}; }
+
+static McpReply reply(JsonVariantConst id, const String& result) {
   String ids;
   serializeJson(id, ids);
-  String out = "{\"jsonrpc\":\"2.0\",\"id\":" + ids + ",\"result\":" + result + "}";
-  web->send(200, "application/json", out);
+  return {200, "application/json", "{\"jsonrpc\":\"2.0\",\"id\":" + ids + ",\"result\":" + result + "}", false};
 }
 
-static void error(JsonVariantConst id, int code, const char* message) {
+static McpReply error(JsonVariantConst id, int code, const char* message) {
   JsonDocument d;
   d["jsonrpc"] = "2.0";
   d["id"] = id;
   d["error"]["code"] = code;
   d["error"]["message"] = message;
-  String out;
-  serializeJson(d, out);
-  web->send(200, "application/json", out);
+  McpReply r{200, "application/json", String(), false};
+  serializeJson(d, r.body);
+  return r;
 }
 
-static bool allowedOrigin() {
-  String o = web->header("Origin");
+bool allowedOrigin(const String& o) {
   if (o.isEmpty()) return true;
-  String host = o.substring(o.indexOf("://") + 3);
-  int c = host.indexOf(':');
-  if (c >= 0) host = host.substring(0, c);
+  if (!o.startsWith("https://")) return false;
+  String host = o.substring(8);
+  if (host.endsWith(":443")) host.remove(host.length() - 4);
   return host == String(appConfig().name) + ".local" || host == WiFi.localIP().toString() || host == "localhost" || host == "127.0.0.1";
 }
 
-static void handle() {
-  if (!allowedOrigin()) return web->send(403, "text/plain", "Origin not allowed");
-  String auth = web->header("Authorization");
-  if (!auth.startsWith("Bearer ") || !authCheckAgent(auth.substring(7))) {
-    web->sendHeader("WWW-Authenticate", "Bearer");
-    return web->send(401, "text/plain", authAgentEnabled() ? "Bad token" : "Agent access is off; enable it in web Settings");
-  }
+McpReply mcpHandle(const String& body, const String& authorization, const String& origin) {
+  if (!allowedOrigin(origin)) return text(403, "Origin not allowed");
+  if (!authorization.startsWith("Bearer ") || !authCheckAgent(authorization.substring(7)))
+    return text(401, authAgentEnabled() ? "Bad token" : "Pair at /agent", true);
   JsonDocument req;
-  if (deserializeJson(req, web->arg("plain")) || !req.is<JsonObject>()) return error(JsonVariantConst(), -32700, "Parse error");
+  if (deserializeJson(req, body) || !req.is<JsonObject>()) return error(JsonVariantConst(), -32700, "Parse error");
   JsonVariantConst id = req["id"];
   String method = req["method"] | "";
-  if (id.isNull()) return web->send(202, "text/plain", "");
+  if (id.isNull()) return {202, "text/plain", String(), false};
   if (method == "initialize") {
     String v = req["params"]["protocolVersion"] | "";
     if (v != "2025-06-18" && v != "2025-03-26" && v != "2024-11-05") v = "2025-06-18";
@@ -358,22 +353,15 @@ static void handle() {
   if (method == "tools/list") return reply(id, String("{\"tools\":") + FPSTR(TOOLS) + "}");
   if (method == "tools/call") {
     String name = req["params"]["name"] | "";
-    String text;
-    bool ok = call(name, req["params"]["arguments"].as<JsonObjectConst>(), text);
+    String out;
+    bool ok = call(name, req["params"]["arguments"].as<JsonObjectConst>(), out);
     JsonDocument r;
     r["content"][0]["type"] = "text";
-    r["content"][0]["text"] = text;
+    r["content"][0]["text"] = out;
     r["isError"] = !ok;
-    String out;
-    serializeJson(r, out);
-    return reply(id, out);
+    String result;
+    serializeJson(r, result);
+    return reply(id, result);
   }
-  error(id, -32601, "Method not found");
-}
-
-void mcpRoutes(WebServer& server) {
-  web = &server;
-  server.on("/mcp", HTTP_POST, handle);
-  server.on("/mcp", HTTP_GET, [] { web->send(405, "text/plain", "POST only"); });
-  server.on("/mcp", HTTP_DELETE, [] { web->send(405, "text/plain", "No sessions"); });
+  return error(id, -32601, "Method not found");
 }

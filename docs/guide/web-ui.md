@@ -55,6 +55,6 @@ If the alarms change on the clock or another phone while you're editing, the pag
 | Theme | Neon Night, Sunset Chrome, Terminal, Soft Cards. Every phone and the clock follow it. |
 | Name | The clock's network name: `<name>.local`, the casting name and the agent name. |
 | Webhook | URL, on/off switch and ▶ test. See [notifications](casting-and-notifications.md#notifications). |
-| Agent access | Turns the Bearer token on, shows it, copies it, or makes a new one (the old one stops working). See [MCP](mcp.md). |
+| Agent access | Pair over HTTPS with a one-time code from the clock's TLS lock, or revoke all agents. See [MCP](mcp.md). |
 | Restart | Restarts the clock after a confirmation; the page waits and reloads when it is back. |
 | Firmware | Pick a `firmware.bin` to update over WiFi. The clock shows a progress bar, restarts, and rolls back on its own if the new build fails. |

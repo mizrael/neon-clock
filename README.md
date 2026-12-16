@@ -20,7 +20,7 @@ Synthwave alarm clock and internet radio on a MCUFRIEND 2.4" 8-bit parallel TFT 
 - Walkie-talkie voice messages from the phone (record or file, up to 30 s)
 
 **Radio and casting**
-- Internet radio with station search and custom stream URLs
+- Internet radio with up to 32 stations: search as you type, preview without saving, drag to reorder, custom stream URLs
 - DLNA/UPnP renderer "Neon Clock" for Android casting apps (BubbleUPnP), switchable
 - Play any MP3/AAC/WAV URL via `POST /api/play url=...`
 - Alarm beats everything; voice pauses playback; radio and cast stop each other

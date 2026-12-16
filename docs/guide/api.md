@@ -28,7 +28,7 @@ Common errors: **400** bad parameter (the text says which), **401** not authoriz
 {"name":"neonclock","alarms":[{"h":6,"m":30,"on":true,"days":31,"sound":-3,"gentle":true}],"alarmRev":8,
  "theme":0,"volume":7,"brightness":3,"pinOn":true,"dlna":true,"ringing":false,
  "timer":{"state":1,"left":295,"sound":3,"sounds":["Beep","Chime","Rising","Bell","Marimba","Ring"]},
- "radio":{"on":true,"index":3},"cast":{"state":0,"title":"","source":"DLNA"},
+ "radio":{"on":true,"index":3},"stationMax":32,"cast":{"state":0,"title":"","source":"DLNA"},
  "stations":[{"name":"Synthwave Radio","url":"http://example.com/stream.mp3"}],
  "sounds":[{"id":-1,"name":"Beep"},{"id":-2,"name":"Chime"},{"id":-3,"name":"Rising"},{"id":0,"name":"Synthwave Radio"}],
  "custom":{"path":"/alarm.mp3","size":81234},"voice":"Played","voiceSeq":2,
@@ -65,8 +65,9 @@ Common errors: **400** bad parameter (the text says which), **401** not authoriz
 | `POST /api/ring` | `a` = `snooze` or anything else to stop | Only while an alarm rings. |
 | `POST /api/timer` | `a` = `start` with `s` 10–5999 · `pause` · `resume` · `cancel` · `stop` (while ringing) · `sound` / `preview` with `i` 0–5 | 400 bad action or value; start is refused while the timer rings. |
 | `POST /api/radio` | `a` = `play` · `stop` · `next` · `prev` · `select` with `i` | Ignored while ringing. |
-| `POST /api/station/add` | `url` http(s) < 192 chars, `name` (optional) | 409 when 8 stations exist. |
+| `POST /api/station/add` | `url` http(s) < 192 chars, `name` (optional) | 409 when 32 stations exist (`stationMax` in state). |
 | `POST /api/station/del` | `i` | |
+| `POST /api/station/move` | `i` from, `to` index | Reorders; the current station and alarm sounds follow. |
 | `POST /api/play` | `url` http(s), 12–400 printable chars; `title` (optional, ≤ 64) | Plays any stream or file; source `URL`. 409 while ringing. |
 | `POST /api/volume` | `v` 1–10 | |
 | `POST /api/brightness` | `v` 1–5 | |

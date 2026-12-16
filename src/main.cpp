@@ -389,6 +389,24 @@ static void stationRemoved(int i) {
   if (screen == Screen::AlarmEdit) drawAlarmSound();
 }
 
+static void moveIndex(int8_t& index, int from, int to) {
+  if (index == from) index = to;
+  else if (from < to && index > from && index <= to) index--;
+  else if (from > to && index >= to && index < from) index++;
+}
+
+static void stationMoved(int from, int to) {
+  int8_t radio = cfg.radioIndex;
+  moveIndex(radio, from, to);
+  cfg.radioIndex = radio;
+  for (int k = 0; k < alarms.count; k++) moveIndex(alarms.items[k].sound, from, to);
+  moveIndex(editAlarm.sound, from, to);
+  saveConfig(cfg);
+  saveAlarms(alarms);
+  if (screen == Screen::Radio) drawStation();
+  if (screen == Screen::AlarmEdit) drawAlarmSound();
+}
+
 static void connected() {
   configTzTime(CLOCK_TZ, NTP_SERVER);
   WiFi.setSleep(false);
@@ -1351,9 +1369,9 @@ void setup() {
   Serial.printf("reset reason %d\n", (int)esp_reset_reason());
   loadConfig(cfg);
   loadAlarms(alarms, cfg);
+  soundsBegin();
   loadStations(stations);
   hookBegin();
-  soundsBegin();
   ui::brightness() = cfg.brightness;
   ui::themeIndex() = cfg.theme;
   lcd.init();
@@ -1558,6 +1576,14 @@ bool appAddStation(const char* name, const char* url) {
 void appRemoveStation(int index) {
   removeStation(stations, index);
   stationRemoved(index);
+}
+
+bool appMoveStation(int from, int to) {
+  if (from < 0 || from >= stations.count || to < 0 || to >= stations.count) return false;
+  if (from == to) return true;
+  if (!moveStation(stations, from, to)) return false;
+  stationMoved(from, to);
+  return true;
 }
 
 void appSoundChanged() {

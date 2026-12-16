@@ -56,7 +56,7 @@ Timers are kept in memory only; a restart or update clears a running timer.
 ![Radio](../screenshots/device-radio.png)
 
 - **⏮ ⏭** switch station; **▶/■** play or stop.
-- The source line shows the station, or "DLNA"/"URL" while something is being cast.
+- The source line shows the station, or "DLNA"/"URL" with the title while something is being cast. A station previewed from the web search shows as "URL" with its name.
 - Add or search stations on the [web Radio tab](web-ui.md#radio).
 
 ## Settings

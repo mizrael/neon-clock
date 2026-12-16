@@ -32,8 +32,10 @@ If the alarms change on the clock or another phone while you're editing, the pag
 ![Radio tab](../screenshots/web-radio.png)
 
 - **⏮ ▶/■ ⏭** control playback. While a cast plays, the title line shows "▶ DLNA" or "▶ URL".
-- **Station list:** ▶ plays a station, trash removes it (up to 8 stations).
-- **Find station:** searches the radio-browser.info directory from your phone; **+** adds a result.
+- **Station list:** ▶ plays a station, drag ⠿ to reorder, trash removes it. Up to 32 stations; the counter next to search shows how many are saved.
+- **Search:** type a name and results from radio-browser.info replace the list; ✕ clears it. Each result shows country, codec, bitrate and short tags.
+- **▶ on a result** plays it without saving it. The player shows "Previewing" with ■ stop and **+** to save it. Alarms still win, as with any URL.
+- **+** saves a result; ✓ marks stations you already have. When the list is full, **+** is disabled until you remove one.
 - **Stream URL:** paste an `http(s)://` stream and press **+**.
 
 ## Voice

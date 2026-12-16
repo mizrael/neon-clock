@@ -39,6 +39,7 @@ void appRadioSelect(int index);
 void appRing(bool snooze);
 bool appAddStation(const char* name, const char* url);
 void appRemoveStation(int index);
+bool appMoveStation(int from, int to);
 void appSoundChanged();
 void appPinChanged();
 

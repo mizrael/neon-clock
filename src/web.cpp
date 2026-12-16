@@ -6,7 +6,6 @@
 #include <esp_ota_ops.h>
 #include <WebServer.h>
 #include <WiFi.h>
-#include <esp_app_desc.h>
 
 #include "app.hpp"
 #include "config.h"
@@ -15,6 +14,7 @@
 #include "https.hpp"
 #include "sounds.hpp"
 #include "tls.hpp"
+#include "version.hpp"
 #include "weather.hpp"
 #include "webhook.hpp"
 
@@ -172,7 +172,7 @@ addEventListener('focus',()=>{if(location.hash=='#settings')agent()});
 addEventListener('hashchange',()=>{if(location.hash=='#settings'){agent();hook()}});if(location.hash=='#settings')setTimeout(()=>{agent();hook()},500);
 $('rbb').onclick=async()=>{if(!confirm('Restart the clock now?'))return;const r=await fetch('/api/reboot',{method:'POST'});if(!r.ok)return alert(await r.text());
 $('rbs').textContent='Restarting\u2026';await new Promise(z=>setTimeout(z,4000));for(let i=0;i<60;i++){try{const s=await fetch('/api/state',{cache:'no-store'});if(s.ok||s.status==401)return location.reload()}catch(e){}await new Promise(z=>setTimeout(z,2000))}$('rbs').textContent='Not back yet, reload later'};
-$('fw').onchange=e=>{const f=e.target.files[0];if(!f||!confirm('Install '+f.name+'? The clock restarts.'))return;const x=new XMLHttpRequest(),d=new FormData();d.append('fw',f);
+let fwUp=0;$('fw').onchange=e=>{const f=e.target.files[0];if(!f||!confirm('Install '+f.name+'? The clock restarts.'))return;fwUp=1;const x=new XMLHttpRequest(),d=new FormData();d.append('fw',f);
 x.upload.onprogress=p=>$('fws').textContent=Math.round(p.loaded*100/p.total)+' %';x.onload=()=>{$('fws').textContent=x.status==200?'Restarting...':x.responseText;if(x.status==200)setTimeout(()=>location.reload(),20000)};
 x.onerror=()=>$('fws').textContent='Upload failed';x.open('POST','/api/ota');x.send(d);e.target.value=''};
 $('tsd').onchange=e=>post('timer',{a:'sound',i:e.target.value});$('tsp').onclick=()=>post('timer',{a:'preview',i:$('tsd').value});
@@ -189,7 +189,7 @@ const busy=S.radio.on||cast;$('pp').innerHTML=svg(busy?'stop':'play');tip($('pp'
 for(const[k,v]of[['vol',S.volume],['bri',S.brightness]])if(document.activeElement!=$(k)){$(k).value=v;$(k+'v').textContent=v;fill($(k))}
 $('list').replaceChildren(...S.stations.map((s,i)=>{const cur=i==S.radio.index,on=cur&&S.radio.on,r=li(s.name,'','trash',()=>confirm('Remove '+s.name+'?')&&post('station/del',{i}),cur?'cur':''),b=document.createElement('button');
 b.className='ib';b.innerHTML=svg(on?'stop':'play');tip(b,on?'Stop':'Play station');b.onclick=()=>post('radio',on?{a:'stop'}:{a:'select',i});r.prepend(b);return r}));
-if(!editingPin)$('pon').checked=S.pinOn;$('dln').checked=S.dlna;$('anm').checked=S.animations;$('mnf').checked=S.minimalFace;if(document.activeElement!=$('nmv'))$('nmv').value=S.name;$('cs').textContent=S.custom.size?S.custom.path+' \u00b7 '+Math.round(S.custom.size/1024)+' KB':'\u2014';$('csd').style.visibility=S.custom.size?'visible':'hidden'}
+if(!editingPin)$('pon').checked=S.pinOn;$('dln').checked=S.dlna;$('anm').checked=S.animations;$('mnf').checked=S.minimalFace;if(document.activeElement!=$('nmv'))$('nmv').value=S.name;if(!fwUp)$('fws').textContent='Firmware '+S.version+' \u00b7 '+S.fw;$('cs').textContent=S.custom.size?S.custom.path+' \u00b7 '+Math.round(S.custom.size/1024)+' KB':'\u2014';$('csd').style.visibility=S.custom.size?'visible':'hidden'}
 for(const k of['vol','bri']){$(k).oninput=e=>{$(k+'v').textContent=e.target.value;fill(e.target)};$(k).onchange=e=>post(k=='vol'?'volume':'brightness',{v:e.target.value})}
 function setTheme(t){localStorage.th=t;document.documentElement.className='th'+t+(S&&S.animations?' anim':'');document.querySelectorAll('#sws button').forEach(b=>b.classList.toggle('act',b.dataset.t==t))}
 document.querySelectorAll('#sws button').forEach(b=>b.onclick=()=>{setTheme(b.dataset.t);post('theme',{v:b.dataset.t})});
@@ -483,9 +483,7 @@ static void handleState() {
   if (w.valid)
     json += ",\"t\":" + String(w.temp, 1) + ",\"hi\":" + String(w.hi, 1) + ",\"lo\":" + String(w.lo, 1) + ",\"code\":" + String(w.code) +
             ",\"day\":" + String(w.day ? 1 : 0) + ",\"age\":" + String((millis() - w.at) / 1000);
-  char sha[9];
-  esp_app_get_elf_sha256(sha, sizeof sha);
-  json += "},\"fw\":\"" + String(sha) + "\",\"slot\":\"" + String(esp_ota_get_running_partition()->label) + "\"";
+  json += "},\"version\":\"" + fwVersion() + "\",\"fw\":\"" + fwHash() + "\",\"slot\":\"" + String(esp_ota_get_running_partition()->label) + "\"";
   json += ",\"heap\":" + String(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)) + ",\"heapMin\":" +
           String(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL)) + ",\"heapBlock\":" +
           String(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));

@@ -64,7 +64,7 @@ For several clocks, add one server and one certificate per name (`https://bedroo
 
 | Tool | Arguments | Does |
 |---|---|---|
-| `get_status` | | Time, what's ringing, timer, audio, volume, next alarm, weather |
+| `get_status` | | Time, what's ringing, timer, audio, volume, next alarm, weather, firmware version and build hash |
 | `get_weather` | | Temperature, high/low, conditions, units, age |
 | `set_timer` | `minutes` 0–99, `seconds` 0–5999 (total 10 s–99:59) | Starts or replaces the timer |
 | `pause_timer` | `resume` (bool) | Pauses, or resumes with `resume: true` |

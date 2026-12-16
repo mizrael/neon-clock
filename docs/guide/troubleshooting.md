@@ -37,7 +37,7 @@ Avoid opening the serial port on a running clock; use `GET /api/state` to check 
 
 ## Firmware update went back to the old version
 
-That's the automatic rollback: a new build has to run for 30 s with WiFi before it's kept. If it crashes or reboots before then, the clock returns to the previous build (a build that never gets WiFi rolls back on its next restart). Check which one runs with `GET /api/state` (`fw`, `slot`), fix the build, and upload again.
+That's the automatic rollback: a new build has to run for 30 s with WiFi before it's kept. If it crashes or reboots before then, the clock returns to the previous build (a build that never gets WiFi rolls back on its next restart). Check which one runs with `GET /api/state` (`version`, `fw`, `slot`) or the Firmware row in device Settings, fix the build, and upload again.
 
 ## Forgot the PIN
 

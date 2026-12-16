@@ -7,11 +7,12 @@
 #include "alarm.hpp"
 #include "app.hpp"
 #include "auth.hpp"
+#include "version.hpp"
 #include "weather.hpp"
 #include "web.hpp"
 
 static const char TOOLS[] PROGMEM = R"JSON([
-{"name":"get_status","description":"Current clock state: local time, whether an alarm or timer is ringing, timer, what is playing, volume, next alarm and weather.","inputSchema":{"type":"object","properties":{}}},
+{"name":"get_status","description":"Current clock state: local time, whether an alarm or timer is ringing, timer, what is playing, volume, next alarm, weather and firmware version.","inputSchema":{"type":"object","properties":{}}},
 {"name":"set_timer","description":"Start the kitchen countdown timer (replaces a running one). Give minutes, seconds, or both; total must be 10 s to 99 min 59 s.","inputSchema":{"type":"object","properties":{"minutes":{"type":"integer","minimum":0,"maximum":99},"seconds":{"type":"integer","minimum":0,"maximum":5999}}}},
 {"name":"pause_timer","description":"Pause the running timer, or resume it with resume=true.","inputSchema":{"type":"object","properties":{"resume":{"type":"boolean","default":false}}}},
 {"name":"cancel_timer","description":"Cancel the timer. To silence a timer that is ringing use stop_alarm.","inputSchema":{"type":"object","properties":{}}},
@@ -176,6 +177,9 @@ static String toolStatus() {
     d["next_alarm"] = buf;
   }
   weatherJson(d["weather"].to<JsonObject>());
+  JsonObject fw = d["firmware"].to<JsonObject>();
+  fw["version"] = fwVersion();
+  fw["build"] = fwHash();
   String out;
   serializeJson(d, out);
   return out;

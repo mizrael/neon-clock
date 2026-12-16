@@ -76,4 +76,5 @@ Drag the list or use **▲/▼** to scroll; a short tap never scrolls.
 | Animations | Turns the animated theme on or off (grid scroll and glow, chrome shine, terminal cursor). Paused at brightness 1 and on other screens. |
 | Minimal face | Shows only time, date and temperature until you tap. |
 | TLS | Shows the certificate fingerprint prefix. Tap the lock for a one-time [pairing code](mcp.md). Tap the right-hand regenerate button twice within 3 s to replace the certificate and key. |
+| Firmware | The firmware version (`dev` for a local build) and its build hash. |
 | Restart | Tap the button, then tap again within 3 s (it turns red) to restart. Settings and alarms are kept; a running timer is lost. |

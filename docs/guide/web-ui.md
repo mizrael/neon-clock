@@ -57,4 +57,4 @@ If the alarms change on the clock or another phone while you're editing, the pag
 | Webhook | URL, on/off switch and ▶ test. See [notifications](casting-and-notifications.md#notifications). |
 | Agent access | Pair over HTTPS with a one-time code from the clock's TLS lock, or revoke all agents. See [MCP](mcp.md). |
 | Restart | Restarts the clock after a confirmation; the page waits and reloads when it is back. |
-| Firmware | Pick a `firmware.bin` to update over WiFi. The clock shows a progress bar, restarts, and rolls back on its own if the new build fails. |
+| Firmware | Shows the running version and build hash. Pick a `firmware.bin` to update over WiFi. The clock shows a progress bar, restarts, and rolls back on its own if the new build fails. |

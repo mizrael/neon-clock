@@ -18,6 +18,7 @@
 #include "tls.hpp"
 #include "touch.hpp"
 #include "ui.hpp"
+#include "version.hpp"
 #include "weather.hpp"
 #include "webhook.hpp"
 #include "web.hpp"
@@ -88,7 +89,7 @@ static const ui::Button setupBtn{180, 170, 120, 56, ui::wifiIcon, TFT_CYAN};
 
 static const ui::Button gearBtn{264, 0, 56, 56, ui::gearIcon, TFT_LIGHTGREY};
 
-static const int SET_HDR = 44, SET_ROW = 48, SET_ROWS = 10, SET_VIEW = 240 - SET_HDR, SET_MAX = SET_ROWS * SET_ROW - SET_VIEW;
+static const int SET_HDR = 44, SET_ROW = 48, SET_ROWS = 11, SET_VIEW = 240 - SET_HDR, SET_MAX = SET_ROWS * SET_ROW - SET_VIEW;
 static const int DRAG_DEADZONE = 8;
 static int setScroll, pressX, pressY, pressScroll;
 static bool dragging;
@@ -477,6 +478,11 @@ static void drawSettingsRow(lgfx::LovyanGFX& g, int row, int top) {
       break;
     }
     case 9:
+      ui::upIcon(g, 24, cy, ui::dim(ui::rgb(255, 42, 109)));
+      ui::smallLabel(g, fwVersion().c_str(), 52, cy - 9, middle_left, TFT_CYAN);
+      ui::smallLabel(g, fwHash().c_str(), 52, cy + 9, middle_left, TFT_LIGHTGREY);
+      break;
+    case 10:
       ui::retryIcon(g, 24, cy, ui::dim(restartArmedAt ? TFT_RED : TFT_WHITE));
       ui::label(g, restartArmedAt ? "Tap again" : "Restart", 52, cy, middle_left);
       rowBtn(rowRightBtn, top, ui::retryIcon, (uint16_t)(restartArmedAt ? TFT_RED : TFT_LIGHTGREY)).draw(g);
@@ -1180,7 +1186,7 @@ static void settingsTap(int x, int y) {
       }
       drawSettingsList();
       break;
-    case 9:
+    case 10:
       if (!right) break;
       if (restartArmedAt) {
         appReboot(0);

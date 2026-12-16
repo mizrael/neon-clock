@@ -78,22 +78,14 @@ static bool readLegacy(StationList& list) {
   return ok;
 }
 
-static void dropLegacy() {
-  Preferences p;
-  if (!p.begin("radio", false)) return;
-  p.remove("list");
-  p.end();
-}
-
 void loadStations(StationList& list) {
   if (LittleFS.exists(PATH) && readFile(list)) return;
-  bool migrated = readLegacy(list);
-  if (!migrated) {
+  if (!readLegacy(list)) {
     list.count = 2;
     put(list.items[0], "SomaFM Groove Salad", "http://ice1.somafm.com/groovesalad-128-mp3");
     put(list.items[1], "BBC World Service", "http://stream.live.vc.bbcmedia.co.uk/bbc_world_service");
   }
-  if (save(list) && migrated) dropLegacy();
+  save(list);
 }
 
 bool addStation(StationList& list, const char* name, const char* url) {

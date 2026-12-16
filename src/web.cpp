@@ -93,6 +93,15 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 .chips{display:flex;gap:8px;margin-top:10px}.chips button{flex:1;height:44px;border-radius:var(--rp);border:1.5px solid var(--line);background:none;color:var(--fg);font:700 15px var(--font)}.tmt{font:700 34px var(--font);color:var(--a1)}.ab{color:var(--a2);display:grid}
 @media (prefers-reduced-motion:no-preference){ .anim.th0 header:after{animation:gridScroll 1s linear infinite} @keyframes gridScroll{to{background-position:0 14px,0 0,0 0}} .anim.th0 header:before,.anim.th1 header:before{animation:sunDrift 6s ease-in-out infinite alternate} @keyframes sunDrift{to{-webkit-mask-position:0 6px;mask-position:0 6px}} .anim.th0 #clk{animation:glow 3s ease-in-out infinite} @keyframes glow{50%{text-shadow:0 0 calc(4px*var(--gl)) var(--a1),0 0 calc(8px*var(--gl)) var(--a1)}} .anim.th1 header:before{animation:bob 4s ease-in-out infinite} @keyframes bob{50%{transform:translateY(4px)}} .anim.th1 #clk{background:linear-gradient(100deg,#0000 36%,#ffd23f 47%,#fff 50%,#ffd23f 53%,#0000 64%) -150% 0/250% 100% no-repeat,linear-gradient(#fff 0 45%,#7fd6ff 50%,#1d3a6b 52%,#e9f3ff 85%);-webkit-background-clip:text;animation:shine 4s ease-in-out infinite} @keyframes shine{0%,55%{background-position:-150% 0,0 0;filter:drop-shadow(0 2px 0 #2a0f45)}70%{filter:drop-shadow(0 2px 0 #2a0f45) drop-shadow(0 0 6px #ffd23faa)}85%,100%{background-position:250% 0,0 0;filter:drop-shadow(0 2px 0 #2a0f45)}} .anim.th2 #clk:after{content:"\2588";margin-left:4px;animation:blink 1s steps(1) infinite} @keyframes blink{50%{opacity:0}} .anim.th2 header{background-image:linear-gradient(#0000 0,color-mix(in srgb,var(--a1) 25%,#0000) 0 3px,#0000 0);background-size:100% 3px;background-repeat:no-repeat;animation:scan 4s linear infinite} @keyframes scan{from{background-position:0 0}to{background-position:0 100%}} .anim.th2 #clk{animation:glitch 4s steps(1) infinite} @keyframes glitch{0%,62%,68%,100%{transform:none;opacity:1}63%{transform:translateX(5px);opacity:.75}65%{transform:translateX(-4px) skewX(8deg)}} } @media (prefers-reduced-motion:no-preference){.anim.th1 header{background-size:100% 200%;animation:shimmer 6s ease-in-out infinite alternate} @keyframes shimmer{to{background-position:0 100%}}}
 #tip{position:fixed;z-index:9;pointer-events:none;padding:6px 10px;border-radius:var(--rp);background:var(--bg);color:var(--fg);border:1.5px solid var(--a1);box-shadow:0 0 calc(10px*var(--gl)) var(--a1);font:700 13px var(--font);white-space:nowrap;display:none}
+[hidden]{display:none!important}
+.sb{display:flex;align-items:center;gap:8px;margin:6px 0 12px}.sbw{position:relative;flex:1;min-width:0;display:flex}.sbw>i{position:absolute;left:14px;top:10px;color:var(--mut);pointer-events:none}.sbw .in{padding:0 44px}.sbw .ib{position:absolute;right:2px;top:2px;width:40px;height:40px;border:0}
+.cnt{flex:none;min-width:58px;height:44px;padding:0 8px;display:grid;place-items:center;border-radius:var(--rp);border:1.5px solid var(--line);color:var(--a1);font:700 14px var(--mono)}.cnt.full{border-color:var(--a2);color:var(--a2)}
+.fullm{color:var(--a2);font-size:13px;text-align:center;margin:-4px 0 10px}
+.li .nm{display:flex;flex-direction:column;justify-content:center}.li .nm b,.li .nm small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.li .nm b{font-weight:600}.li .nm small{font-size:12px}
+.gr{width:32px;height:44px;flex:none;display:grid;place-items:center;color:var(--mut);touch-action:none;cursor:grab}.li.drag{opacity:.6;border-style:dashed}
+.ib.ok2{border-color:var(--ok);color:var(--ok)}.ib:disabled{opacity:.35}
+.pv{display:block;font:700 11px var(--font);letter-spacing:3px;text-transform:uppercase;color:var(--a1);text-shadow:none;margin-bottom:4px}
+.uf .in{height:40px;font-size:14px}.uf .ib{width:40px;height:40px}
 [data-tip]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 </style>
 <header><div><div id=clk>--:--</div><div id=date></div></div><div class=hs><span id=wx></span><span id=tmh></span><span id=nxt></span><span id=rad></span></div></header>
@@ -103,9 +112,10 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 <div class=tab id=t-timer><div class=card id=tmr><div class=row><i data-i=hourglass style="color:#ff2a6d"></i><b class="grow tmt" id=tt></b><button class=ib id=tpz></button><button class="ib dim" id=tcx data-i=close data-tip="Cancel timer"></button><button class=pri id=tst data-i=stop data-tip="Stop timer"></button></div>
 <div class=chips id=tpr><button onclick="post('timer',{a:'start',s:300})" data-tip="5 min timer">5</button><button onclick="post('timer',{a:'start',s:600})" data-tip="10 min timer">10</button><button onclick="post('timer',{a:'start',s:900})" data-tip="15 min timer">15</button><button onclick="post('timer',{a:'start',s:1200})" data-tip="20 min timer">20</button><button onclick="post('timer',{a:'start',s:1800})" data-tip="30 min timer">30</button><button onclick="post('timer',{a:'start',s:3600})" data-tip="60 min timer">1h</button></div><form class=row id=tcf style="margin-top:10px"><input class=in id=tcm type=number inputmode=numeric min=0 max=99 placeholder=MM aria-label=Minutes title=Minutes><b>:</b><input class=in id=tcs type=number inputmode=numeric min=0 max=59 placeholder=SS aria-label=Seconds title=Seconds><button class=ib data-i=play data-tip="Start timer"></button></form><div class=row id=tsr style="margin-top:10px"><select id=tsd aria-label="Timer sound"></select><button class=ib id=tsp data-i=play data-tip="Preview sound"></button></div></div></div>
 <div class=tab id=t-radio><div class=art data-i=radio></div><p id=st></p>
-<div class=tp><button class=ib onclick="post('radio',{a:'prev'})" data-i=prev data-tip="Previous station"></button><button class=pri id=pp></button><button class=ib onclick="post('radio',{a:'next'})" data-i=next data-tip="Next station"></button></div>
-<div id=list></div><form id=sf class=row><input id=q class=in placeholder="Find station"><button class=ib data-i=search data-tip="Search stations"></button></form><div id=res></div>
-<form id=uf class=row><input id=uu class=in placeholder="http://stream" inputmode=url><button class=ib data-i=plus data-tip="Add stream"></button></form></div>
+<div class=tp><button class=ib id=rp onclick="post('radio',{a:'prev'})" data-i=prev data-tip="Previous station"></button><button class=pri id=pp></button><button class=ib id=rn onclick="post('radio',{a:'next'})" data-i=next data-tip="Next station"></button><button class=ib id=pva data-i=plus data-tip="Add station" hidden></button></div>
+<div class=sb><span class=sbw><i data-i=search></i><input id=q class=in placeholder=Search autocomplete=off autocapitalize=off spellcheck=false enterkeyhint=search aria-label="Search stations"><button type=button class="ib dim" id=qx data-i=close data-tip="Clear search" hidden></button></span><span class=cnt id=cnt data-tip="Saved stations"></span></div>
+<p class=fullm id=full hidden>Full &middot; remove a station to add</p><div id=list></div><div id=res hidden></div>
+<form id=uf class="row uf"><input id=uu class=in placeholder="http://stream" inputmode=url aria-label="Stream URL"><button class=ib data-i=plus data-tip="Add stream"></button></form></div>
 <div class=tab id=t-voice><button class=mic id=talk data-i=mic title="Hold to talk" aria-label="Hold to talk"></button><p id=vs></p><label class=fb data-tip="Send audio file"><i data-i=upload></i>File<input type=file id=vf accept="audio/*" capture></label></div>
 <div class=tab id=t-settings><div class=card><div class=sl><i data-i=vol></i><input type=range id=vol title=Volume aria-label=Volume min=1 max=10><b id=volv></b></div><div class=sl><i data-i=sun></i><input type=range id=bri title=Brightness aria-label=Brightness min=1 max=5><b id=briv></b></div></div>
 <div class=card><div class=row><i data-i=note style="color:#ff2a6d"></i><span class="grow cap" id=cs></span><label class=ib data-tip="Upload alarm sound"><i data-i=upload></i><input type=file id=f accept=".mp3,.wav,audio/mpeg,audio/wav" hidden></label><button class="ib dim" id=csd data-i=trash data-tip="Delete sound"></button></div></div>
@@ -127,7 +137,7 @@ play:'M7 4v16l13-8z',stop:'M6 6h12v12H6z',prev:'M6 5h2v14H6zm3 7 10 7V5z',next:'
 trash:'M9 3h6l1 2h4v2H4V5h4zm-3 6h12l-1 12H7z',vol:'M4 9h4l5-4v14l-5-4H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z',
 rise:'M2 18h20v2H2zm10-8a6 6 0 0 1 6 6H6a6 6 0 0 1 6-6zM11 3h2v4h-2zM4.2 6.6l1.4-1.4 2.8 2.8-1.4 1.4zm15.6 0-2.8 2.8-1.4-1.4 2.8-2.8z',sun:'M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM11 1h2v4h-2zm0 18h2v4h-2zM1 11h4v2H1zm18 0h4v2h-4z',place:'M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z',hourglass:'M6 2h12v2h-1v3l-4 5 4 5v3h1v2H6v-2h1v-3l4-5-4-5V4H6zm3 2v2.3l3 3.7 3-3.7V4zm3 10-3 3.7V20h6v-2.3z',pause:'M6 5h4v14H6zm8 0h4v14h-4z',close:'M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z',key:'M7 14a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm5.6-4A6 6 0 1 0 12.6 14H16v3h3v-3h2v-4z',copy:'M16 1H4a2 2 0 0 0-2 2v14h2V3h12zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11z',retry:'M17.6 6.4A8 8 0 1 0 19.7 14h-2.1a6 6 0 1 1-1.4-6.2L13 11h7V4z',send:'M2 21 23 12 2 3v7l15 2-15 2z',tag:'M21.4 11.6 12.4 2.6A2 2 0 0 0 11 2H4a2 2 0 0 0-2 2v7c0 .6.2 1 .6 1.4l9 9a2 2 0 0 0 2.8 0l7-7a2 2 0 0 0 0-2.8zM6.5 8a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z',wave:'M2 8c2.5-3 4.5-3 7 0s4.5 3 7 0 4.5-3 6 0v2c-1.5-3-3.5-3-6 0s-4.5 3-7 0-4.5-3-7 0zm0 6c2.5-3 4.5-3 7 0s4.5 3 7 0 4.5-3 6 0v2c-1.5-3-3.5-3-6 0s-4.5 3-7 0-4.5-3-7 0z',minimal:'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zm0 2v10h16V7zm4 4h8v2H8z',lock:'M6 10V8a6 6 0 0 1 12 0v2h1v12H5V10zm2 0h8V8a4 4 0 0 0-8 0z',
 note:'M9 3v12.3A4 4 0 1 0 11 19V8h8V3z',upload:'M11 16V7.8L7.4 11.4 6 10l6-6 6 6-1.4 1.4L13 7.8V16zM5 18h14v2H5z',
-search:'M10 3a7 7 0 0 1 5.6 11.2l5.6 5.6-1.4 1.4-5.6-5.6A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z',cast:'M21 3H3a2 2 0 0 0-2 2v3h2V5h18v14h-7v2h7a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zM1 18v3h3a3 3 0 0 0-3-3zm0-4v2a5 5 0 0 1 5 5h2a7 7 0 0 0-7-7zm0-4v2a9 9 0 0 1 9 9h2A11 11 0 0 0 1 10z',check:'M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z'};
+grip:'M9 5h2v2H9zm4 0h2v2h-2zM9 11h2v2H9zm4 0h2v2h-2zM9 17h2v2H9zm4 0h2v2h-2z',search:'M10 3a7 7 0 0 1 5.6 11.2l5.6 5.6-1.4 1.4-5.6-5.6A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z',cast:'M21 3H3a2 2 0 0 0-2 2v3h2V5h18v14h-7v2h7a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zM1 18v3h3a3 3 0 0 0-3-3zm0-4v2a5 5 0 0 1 5 5h2a7 7 0 0 0-7-7zm0-4v2a9 9 0 0 1 9 9h2A11 11 0 0 0 1 10z',check:'M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z'};
 function tip(e,t){e.dataset.tip=t;e.title=t;(e.matches('label')?e.querySelector('input'):e).setAttribute('aria-label',t)}
 function tips(r){r.querySelectorAll('[data-tip]').forEach(e=>tip(e,e.dataset.tip))}
 let tipT,tipH,tipped;function tipShow(e){const t=$('tip'),r=e.getBoundingClientRect();t.textContent=e.dataset.tip;t.style.display='block';
@@ -184,11 +194,11 @@ if(!editing){$('alarms').replaceChildren(...S.alarms.map(alarmRow));$('addA').st
 const nx=nextAlarm();$('nxt').innerHTML=nx?svg('bell')+(nx.toDateString()==new Date().toDateString()?'':nx.toLocaleDateString(undefined,{weekday:'short'})+' ')+p2(nx.getHours())+':'+p2(nx.getMinutes()):'';
 const W=S.wx,U=c=>Math.round(W.f?c*9/5+32:c)+'\u00b0';$('wx').textContent=W.t==null?'':(W.code<=1?(W.day?'\u2600\ufe0f':'\ud83c\udf19'):W.code==2?'\u26c5':W.code==3?'\u2601\ufe0f':W.code<50?'\ud83c\udf2b\ufe0f':W.code<70||(W.code>=80&&W.code<83)?'\ud83c\udf27\ufe0f':W.code<87?'\u2744\ufe0f':'\u26c8\ufe0f')+' '+U(W.t)+' '+U(W.hi)+'/'+U(W.lo)+(W.age>3600?' \u00b7 '+Math.round(W.age/3600)+'h old':'');$('wp').textContent=W.place||'\u2014';$('wu').checked=W.f;
 $('rad').innerHTML=S.radio.on||S.cast.state>0?svg('radio'):'';
-const cast=S.cast.state>0;$('st').textContent=cast?'\u25b6 '+S.cast.source+' \u00b7 '+(S.cast.title||'cast')+(S.cast.state==3?' (paused)':''):(S.stations[S.radio.index]||{name:'-'}).name;
+const cast=S.cast.state>0,P=previewing();$('st').replaceChildren(...P?[Object.assign(document.createElement('span'),{className:'pv',textContent:'Previewing'}),pv.name]:[cast?'\u25b6 '+S.cast.source+' \u00b7 '+(S.cast.title||'cast')+(S.cast.state==3?' (paused)':''):(S.stations[S.radio.index]||{name:'-'}).name]);
 const busy=S.radio.on||cast;$('pp').innerHTML=svg(busy?'stop':'play');tip($('pp'),busy?'Stop':'Play');$('pp').onclick=()=>post('radio',{a:busy?'stop':'play'});
+$('rp').hidden=$('rn').hidden=P;$('pva').hidden=!P||saved(pv.url)||full();
 for(const[k,v]of[['vol',S.volume],['bri',S.brightness]])if(document.activeElement!=$(k)){$(k).value=v;$(k+'v').textContent=v;fill($(k))}
-$('list').replaceChildren(...S.stations.map((s,i)=>{const cur=i==S.radio.index,on=cur&&S.radio.on,r=li(s.name,'','trash',()=>confirm('Remove '+s.name+'?')&&post('station/del',{i}),cur?'cur':''),b=document.createElement('button');
-b.className='ib';b.innerHTML=svg(on?'stop':'play');tip(b,on?'Stop':'Play station');b.onclick=()=>post('radio',on?{a:'stop'}:{a:'select',i});r.prepend(b);return r}));
+renderRadio();
 if(!editingPin)$('pon').checked=S.pinOn;$('dln').checked=S.dlna;$('anm').checked=S.animations;$('mnf').checked=S.minimalFace;if(document.activeElement!=$('nmv'))$('nmv').value=S.name;if(!fwUp)$('fws').textContent='Firmware '+S.version+' \u00b7 '+S.fw;$('cs').textContent=S.custom.size?S.custom.path+' \u00b7 '+Math.round(S.custom.size/1024)+' KB':'\u2014';$('csd').style.visibility=S.custom.size?'visible':'hidden'}
 for(const k of['vol','bri']){$(k).oninput=e=>{$(k+'v').textContent=e.target.value;fill(e.target)};$(k).onchange=e=>post(k=='vol'?'volume':'brightness',{v:e.target.value})}
 function setTheme(t){localStorage.th=t;document.documentElement.className='th'+t+(S&&S.animations?' anim':'');document.querySelectorAll('#sws button').forEach(b=>b.classList.toggle('act',b.dataset.t==t))}
@@ -222,10 +232,36 @@ $('wf').onsubmit=async e=>{e.preventDefault();const q=$('wq').value.trim();if(!q
 try{const j=await(await fetch('https://geocoding-api.open-meteo.com/v1/search?count=5&name='+encodeURIComponent(q))).json();
 $('wr').replaceChildren(...(j.results||[]).map(r=>{const n=[r.name,r.admin1,r.country_code].filter(Boolean).join(', ').slice(0,31);return li(n,'','check',()=>{$('wr').replaceChildren();$('wq').value='';post('place',{lat:r.latitude,lon:r.longitude,name:n})})}));if(!(j.results||[]).length)$('wr').textContent='No match'}catch(x){$('wr').textContent='Search needs internet'}};
 $('wu').onchange=e=>post('units',{v:e.target.checked?1:0});
-$('sf').onsubmit=async e=>{e.preventDefault();$('res').textContent='...';
-try{const r=await fetch('https://all.api.radio-browser.info/json/stations/byname/'+encodeURIComponent($('q').value)+'?limit=30&hidebroken=true&order=clickcount&reverse=true');
-const l=(await r.json()).filter(s=>/^(MP3|AAC|AAC\+)$/i.test(s.codec));
-$('res').replaceChildren(...l.map(s=>li(s.name.trim(),s.codec+' '+(s.bitrate||'?')+'k','plus',()=>post('station/add',{name:s.name.trim(),url:s.url_resolved||s.url}))))}catch(e){$('res').textContent='Search needs internet'}};
+const RB='https://all.api.radio-browser.info/json/';let pv=null,qT,qA,qR=null,drag=null;
+const full=()=>S.stations.length>=S.stationMax,saved=u=>S.stations.some(s=>s.url==u);
+function previewing(){const t=S.cast.title;return!!(pv&&S.cast.state>0&&S.cast.source=='URL'&&t&&pv.name.startsWith(t))}
+function btn(ico,t,fn,cls){const b=document.createElement('button');b.type='button';b.className='ib'+(cls?' '+cls:'');b.innerHTML=svg(ico);tip(b,t);if(fn)b.onclick=fn;return b}
+function nm(t,sub){const s=document.createElement('span'),b=document.createElement('b');s.className='nm';b.textContent=t;s.append(b);if(sub){const m=document.createElement('small');m.textContent=sub;s.append(m)}return s}
+function row(cls,...k){const l=document.createElement('div');l.className='li'+(cls?' '+cls:'');l.append(...k);return l}
+function flag(c){return/^[a-z]{2}$/i.test(c||'')?String.fromCodePoint(...[...c.toUpperCase()].map(x=>127397+x.charCodeAt())):''}
+function addSt(name,url){post('station/add',{name,url})}
+function preview(name,url,id){pv={name,url};post('play',{url,title:name});if(id)fetch(RB+'url/'+encodeURIComponent(id)).catch(()=>{})}
+function renderRadio(){const q=$('q').value.trim(),F=full(),P=previewing();$('cnt').textContent=S.stations.length+'/'+S.stationMax;$('cnt').classList.toggle('full',F);$('full').hidden=!F;
+$('qx').hidden=!q;$('list').hidden=$('uf').hidden=!!q;$('res').hidden=!q;
+if(!drag)$('list').replaceChildren(...S.stations.map((s,i)=>{const on=i==S.radio.index&&S.radio.on,g=document.createElement('i');g.className='gr';g.innerHTML=svg('grip');g.setAttribute('aria-label','Drag to reorder');
+return row(i==S.radio.index?'cur':'',btn(on?'stop':'play',on?'Stop':'Play station',()=>post('radio',on?{a:'stop'}:{a:'select',i})),nm(s.name),g,btn('trash','Remove station',()=>confirm('Remove '+s.name+'?')&&post('station/del',{i}),'dim'))}));
+if(!q||!qR)return;if(!qR.length)return $('res').textContent='No match';
+$('res').replaceChildren(...qR.map(s=>{const u=s.url_resolved||s.url,n=s.name.trim(),on=P&&pv.url==u,tags=(s.tags||'').split(',').filter(t=>t&&t.length<=12).slice(0,2).join(', '),
+sub=[flag(s.countrycode),s.codec,s.bitrate?s.bitrate+'k':''].filter(Boolean).join(' ')+(tags?' \u00b7 '+tags:''),have=saved(u),add=have?btn('check','Saved',null,'ok2'):btn('plus','Add station',()=>addSt(n,u));add.disabled=F&&!have;
+return row(on?'cur':'',btn(on?'stop':'play',on?'Stop':'Preview',()=>on?post('radio',{a:'stop'}):preview(n,u,s.stationuuid)),nm(n,sub),add)}))}
+async function find(q){if(qA)qA.abort();const a=qA=new AbortController();if(!qR)$('res').textContent='...';
+try{const r=await fetch(RB+'stations/byname/'+encodeURIComponent(q)+'?limit=40&hidebroken=true&order=clickcount&reverse=true',{signal:a.signal}),seen=new Set();
+qR=(await r.json()).filter(s=>{const u=s.url_resolved||s.url,k=s.name.trim().toLowerCase()+'|'+s.bitrate;if(!/^(MP3|AAC|AAC\+)$/i.test(s.codec)||seen.has(u)||seen.has(k))return false;seen.add(u);seen.add(k);return true});renderRadio()}catch(e){if(e.name!='AbortError'){qR=null;$('res').textContent='Search needs internet'}}}
+$('q').oninput=()=>{clearTimeout(qT);const q=$('q').value.trim();if(q.length<2){if(qA)qA.abort();qR=null;$('res').replaceChildren()}else qT=setTimeout(()=>find(q),400);if(S)renderRadio()};
+$('q').onkeydown=e=>{if(e.key=='Enter')e.target.blur()};
+$('qx').onclick=()=>{$('q').value='';$('q').oninput();$('q').focus()};
+$('pva').onclick=()=>pv&&addSt(pv.name,pv.url);
+const L=$('list'),idx=r=>[...L.children].indexOf(r);
+L.addEventListener('pointerdown',e=>{const g=e.target.closest('.gr');if(!g)return;e.preventDefault();drag={r:g.parentNode,from:idx(g.parentNode)};drag.r.classList.add('drag');L.setPointerCapture(e.pointerId)});
+L.addEventListener('pointermove',e=>{if(!drag)return;if(e.clientY<70)scrollBy(0,-12);else if(e.clientY>innerHeight-50)scrollBy(0,12);
+for(const c of L.children){if(c==drag.r)continue;const b=c.getBoundingClientRect();if(e.clientY>=b.top&&e.clientY<b.bottom){L.insertBefore(drag.r,e.clientY<b.top+b.height/2?c:c.nextSibling);break}}});
+const drop=()=>{if(!drag)return;const to=idx(drag.r),from=drag.from;drag.r.classList.remove('drag');drag=null;to!=from?post('station/move',{i:from,to}):refresh()};
+for(const k of['pointerup','pointercancel','lostpointercapture'])L.addEventListener(k,drop);
 $('uf').onsubmit=e=>{e.preventDefault();post('station/add',{name:$('uu').value,url:$('uu').value});$('uu').value=''};
 $('csd').onclick=()=>confirm('Delete custom sound?')&&post('sound/del',{});
 function mono(a){const m=new Float32Array(a.length);for(let ch=0;ch<a.numberOfChannels;ch++){const d=a.getChannelData(ch);for(let k=0;k<a.length;k++)m[k]+=d[k]/a.numberOfChannels}return m}
@@ -493,7 +529,7 @@ static void handleState() {
   json += "]}";
   json += ",\"radio\":{\"on\":" + String(appRadioOn() ? "true" : "false") + ",\"index\":" + String(c.radioIndex) + "}";
   json += ",\"cast\":{\"state\":" + String((int)appCastState()) + ",\"title\":\"" + jsonEscape(appCastTitle()) + "\",\"source\":\"" + appCastSource() + "\"}";
-  json += ",\"stations\":[";
+  json += ",\"stationMax\":" + String(MAX_STATIONS) + ",\"stations\":[";
   for (int i = 0; i < st.count; i++) {
     if (i) json += ',';
     json += "{\"name\":\"" + jsonEscape(st.items[i].name) + "\",\"url\":\"" + jsonEscape(st.items[i].url) + "\"}";
@@ -661,7 +697,11 @@ static void handlePlay() {
   if (!guard()) return;
   String url = server.arg("url"), title = server.arg("title");
   if (!webValidStreamUrl(url)) return server.send(400, "text/plain", "url must be http(s), printable, 12-400 chars");
-  if (title.length() > 64) title = title.substring(0, 64);
+  if (title.length() > 64) {
+    unsigned n = 64;
+    while (n > 0 && ((uint8_t)title[n] & 0xC0) == 0x80) n--;
+    title = title.substring(0, n);
+  }
   if (title.isEmpty()) title = url.substring(url.lastIndexOf('/') + 1).substring(0, 64);
   if (!appCastPlay(url.c_str(), title.c_str(), false)) return server.send(409, "text/plain", "Alarm or timer is ringing");
   ok();
@@ -771,7 +811,15 @@ static void handleAdd() {
   bool validUrl = (url.startsWith("http://") || url.startsWith("https://")) && url.length() < STATION_URL_LEN;
   if (!validUrl) return server.send(400, "text/plain", "URL must start with http:// or https:// and be under 192 chars");
   if (name.isEmpty()) name = url;
-  if (!appAddStation(name.c_str(), url.c_str())) return server.send(409, "text/plain", "List is full (8)");
+  if (!appAddStation(name.c_str(), url.c_str())) return server.send(409, "text/plain", "List is full (" + String(MAX_STATIONS) + ")");
+  ok();
+}
+
+static void handleMove() {
+  if (!guard()) return;
+  long from, to, last = appStations().count - 1;
+  if (!intArg("i", 0, last, from) || !intArg("to", 0, last, to)) return server.send(400, "text/plain", "Bad station");
+  if (!appMoveStation(from, to)) return server.send(500, "text/plain", "Could not save stations");
   ok();
 }
 
@@ -859,6 +907,7 @@ void webBegin() {
     server.on("/api/ring", HTTP_POST, handleRing);
     server.on("/api/station/add", HTTP_POST, handleAdd);
     server.on("/api/station/del", HTTP_POST, handleDel);
+    server.on("/api/station/move", HTTP_POST, handleMove);
     server.on("/api/sound", HTTP_POST, handleUploadDone, [] { handleUploadChunk(CUSTOM_KIND); });
     server.on("/api/voice/last", HTTP_GET, handleVoiceLast);
     server.on("/api/voice", HTTP_POST, handleVoiceDone, [] { handleUploadChunk(VOICE_KIND); });

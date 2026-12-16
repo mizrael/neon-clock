@@ -2,7 +2,7 @@
 
 #include <stdint.h>
 
-static const int MAX_STATIONS = 8;
+static const int MAX_STATIONS = 32;
 static const int STATION_NAME_LEN = 48;
 static const int STATION_URL_LEN = 192;
 
@@ -19,3 +19,4 @@ struct StationList {
 void loadStations(StationList& list);
 bool addStation(StationList& list, const char* name, const char* url);
 void removeStation(StationList& list, int index);
+bool moveStation(StationList& list, int from, int to);

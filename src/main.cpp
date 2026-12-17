@@ -27,6 +27,9 @@
 
 #include <esp_ota_ops.h>
 
+using layout::S;
+using layout::X;
+
 static LGFX lcd;
 static LGFX_Sprite face(&lcd);
 static LGFX_Sprite floorStrip(&lcd);
@@ -126,7 +129,7 @@ static bool anyAlarmOn() {
 
 static ui::Button upBtn() { return {200, 0, 56, 44, ui::upIcon, (uint16_t)(setScroll > 0 ? TFT_CYAN : TFT_DARKGREY)}; }
 static ui::Button downBtn() { return {262, 0, 56, 44, ui::downIcon, (uint16_t)(setScroll < SET_MAX ? TFT_CYAN : TFT_DARKGREY)}; }
-static ui::Button rowBtn(const ui::Button& b, int top, ui::Icon icon, uint16_t color) { return {b.x, (int16_t)(b.y + top), b.w, b.h, icon, color}; }
+static ui::Button rowBtn(const ui::Button& b, ui::Icon icon, uint16_t color) { return {b.x, b.y, b.w, b.h, icon, color}; }
 static ui::Button bellBtn() { return {0, 0, 56, 56, ui::bellIcon, alarmColor(anyAlarmOn())}; }
 static ui::Button rowToggleBtn(int i) { return {250, (int16_t)(i * ROW_H + 1), 66, ROW_H - 2, ui::bellIcon, alarmColor(alarms.items[i].on)}; }
 static ui::Button trashBtn() { return {112, 188, 96, 50, ui::trashIcon, (uint16_t)(deleteArmed ? TFT_RED : TFT_LIGHTGREY)}; }
@@ -228,7 +231,7 @@ static void glowText(lgfx::LovyanGFX& g, const char* text, int x, int y, uint16_
     g.setTextColor(ui::scale(outline ? color : ui::lerp(0, color, ring == r ? 3 : 6, 10)));
     for (int dx = -1; dx <= 1; dx++)
       for (int dy = -1; dy <= 1; dy++)
-        if (dx || dy) g.drawString(text, x + dx * ring, y + dy * ring);
+        if (dx || dy) g.drawString(text, x + dx * S(ring), y + dy * S(ring));
   }
 }
 
@@ -243,7 +246,7 @@ static void chromeDigits(LGFX_Sprite& g, int x0, int y0, int w, int h, uint16_t 
     for (int x = x0; x < x0 + w; x++) {
       if (g.readPixel(x, y0 + y) != marker) continue;
       int d = x - band;
-      g.drawPixel(x, y0 + y, d >= 4 && d < 8 ? white : d >= 0 && d < 12 ? gold : c);
+      g.drawPixel(x, y0 + y, d >= S(4) && d < S(8) ? white : d >= 0 && d < S(12) ? gold : c);
     }
   }
 }
@@ -260,13 +263,13 @@ static void floorOverlays(lgfx::LovyanGFX& g, int dy);
 
 static void drawFloor() {
   if (!floorStrip.getBuffer()) {
-    ui::grid(lcd, 200, 240);
+    ui::grid(lcd, S(200), board::HEIGHT);
     return floorOverlays(lcd, 0);
   }
-  if (ui::theme().decor) ui::grid(floorStrip, 0, 40, floorPhase);
-  else ui::background(floorStrip, 0, 0, floorStrip.width(), floorStrip.height(), 200);
+  if (ui::theme().decor) ui::grid(floorStrip, 0, S(40), floorPhase);
+  else ui::background(floorStrip, 0, 0, floorStrip.width(), floorStrip.height(), S(200));
   floorOverlays(floorStrip, -200);
-  floorStrip.pushSprite(0, 200);
+  floorStrip.pushSprite(0, S(200));
 }
 
 static void drawNextAlarm(time_t now) {
@@ -292,17 +295,17 @@ static void drawWeather(lgfx::LovyanGFX& g, int y) {
   if (stale) snprintf(hl, sizeof hl, "%luh old", (unsigned long)(age / 3600));
   else snprintf(hl, sizeof hl, "%d/%d", toUnit(w.hi), toUnit(w.lo));
   snprintf(temp, sizeof temp, "%d", toUnit(w.temp));
-  g.setFont(&fonts::Font2);
-  int x = 312 - g.textWidth(hl);
-  if (iconsHidden()) x = 320;
+  ui::font(g, &fonts::Font2);
+  int x = X(312) - g.textWidth(hl);
+  if (iconsHidden()) x = X(320);
   else ui::smallLabel(g, hl, x, y, middle_left, stale ? TFT_DARKGREY : ui::theme().accent);
-  g.setFont(&fonts::FreeSansBold12pt7b);
-  int tx = x - 10 - g.textWidth(temp);
+  ui::font(g, &fonts::FreeSansBold12pt7b);
+  int tx = x - S(10) - g.textWidth(temp);
   g.setTextDatum(middle_left);
   g.setTextColor(ui::dim(text));
   g.drawString(temp, tx, y);
-  g.drawCircle(tx + g.textWidth(temp) + 3, y - 8, 2, ui::dim(text));
-  ui::weatherIcon(g, tx - 16, y, w.code, w.day, stale);
+  g.drawCircle(tx + g.textWidth(temp) + S(3), y - S(8), S(2), ui::dim(text));
+  ui::weatherIcon(g, tx - S(16), y, w.code, w.day, stale);
 }
 
 static String topRowShown;
@@ -318,20 +321,20 @@ static void drawTopRow(bool force) {
                ui::brightness();
   if (!force && sig == topRowShown) return;
   topRowShown = sig;
-  ui::clearRect(lcd, 0, 0, lcd.width(), FACE_Y);
-  int y = FACE_Y / 2;
-  lcd.setFont(&fonts::FreeSans12pt7b);
+  ui::clearRect(lcd, 0, 0, lcd.width(), S(FACE_Y));
+  int y = S(FACE_Y / 2);
+  ui::font(lcd, &fonts::FreeSans12pt7b);
   lcd.setTextDatum(middle_left);
   lcd.setTextColor(ui::dim(ui::theme().text));
-  lcd.drawString(date, 8, y);
+  lcd.drawString(date, X(8), y);
   if (w.valid) drawWeather(lcd, y);
   if (ui::theme().amber)
-    for (int yy = 0; yy < FACE_Y; yy += 3) lcd.drawFastHLine(0, yy, lcd.width(), TFT_BLACK);
+    for (int yy = 0; yy < S(FACE_Y); yy += S(3)) lcd.drawFastHLine(0, yy, lcd.width(), TFT_BLACK);
 }
 
 static void drawTopBar() {
   if (iconsHidden()) return drawTopRow(true);
-  ui::clearRect(lcd, 0, 0, lcd.width(), FACE_Y);
+  ui::clearRect(lcd, 0, 0, lcd.width(), S(FACE_Y));
   bellBtn().draw(lcd);
   radioBtn().draw(lcd);
   timerBtn().draw(lcd);
@@ -363,9 +366,9 @@ static void showClock() {
 static void showError() {
   screen = Screen::Error;
   ui::clear(lcd);
-  ui::wifiIcon(lcd, lcd.width() / 2, 50, ui::dim(TFT_RED));
-  ui::closeIcon(lcd, lcd.width() / 2 + 28, 66, ui::dim(TFT_RED));
-  ui::label(lcd, "WiFi failed", lcd.width() / 2, 115);
+  ui::wifiIcon(lcd, lcd.width() / 2, S(50), ui::dim(TFT_RED));
+  ui::closeIcon(lcd, lcd.width() / 2 + S(28), S(66), ui::dim(TFT_RED));
+  ui::label(lcd, "WiFi failed", lcd.width() / 2, S(115));
   retryBtn.draw(lcd);
   setupBtn.draw(lcd);
 }
@@ -445,88 +448,88 @@ static void setupFlow(bool cancellable) {
 }
 
 static void drawSettingsRow(lgfx::LovyanGFX& g, int row, int top) {
-  int cy = top + SET_ROW / 2;
+  int cy = top + S(SET_ROW / 2);
   switch (row) {
     case 0: {
       String ssid, pass;
       loadCreds(ssid, pass);
       if (ssid.length() > 13) ssid = ssid.substring(0, 12) + "~";
-      ui::wifiIcon(g, 24, cy - 4, ui::dim(WiFi.status() == WL_CONNECTED ? TFT_GREEN : TFT_RED));
-      ui::label(g, ssid.c_str(), 52, cy, middle_left);
-      rowBtn(rowRightBtn, top, ui::wifiIcon, TFT_CYAN).draw(g);
+      ui::wifiIcon(g, X(24), cy - S(4), ui::dim(WiFi.status() == WL_CONNECTED ? TFT_GREEN : TFT_RED));
+      ui::label(g, ssid.c_str(), X(52), cy, middle_left);
+      rowBtn(rowRightBtn, ui::wifiIcon, TFT_CYAN).draw(g, top);
       break;
     }
     case 1: {
       uint16_t c = pinFlashUntil ? TFT_YELLOW : TFT_CYAN;
-      ui::lockIcon(g, 24, cy, ui::dim(ui::rgb(255, 42, 109)));
-      ui::smallLabel(g, WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString().c_str() : "-", 52, cy - 9, middle_left, c);
-      ui::smallLabel(g, ("PIN " + (authEnabled() ? authPin() : String("off"))).c_str(), 52, cy + 9, middle_left, c);
-      if (!pinIsDefault()) rowBtn(rowRightBtn, top, ui::retryIcon, TFT_YELLOW).draw(g);
+      ui::lockIcon(g, X(24), cy, ui::dim(ui::rgb(255, 42, 109)));
+      ui::smallLabel(g, WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString().c_str() : "-", X(52), cy - S(9), middle_left, c);
+      ui::smallLabel(g, ("PIN " + (authEnabled() ? authPin() : String("off"))).c_str(), X(52), cy + S(9), middle_left, c);
+      if (!pinIsDefault()) rowBtn(rowRightBtn, ui::retryIcon, TFT_YELLOW).draw(g, top);
       break;
     }
     case 2:
     case 3: {
       bool vol = row == 2;
-      (vol ? ui::speakerIcon : ui::sunIcon)(g, 24, cy, ui::dim(vol ? TFT_WHITE : TFT_YELLOW));
-      ui::bar(g, 52, cy - 8, 140, 16, vol ? cfg.volume : cfg.brightness, vol ? VOLUME_MAX : BRIGHTNESS_MAX, vol ? TFT_CYAN : TFT_YELLOW);
-      rowBtn(rowLeftBtn, top, ui::minusIcon, TFT_WHITE).draw(g);
-      rowBtn(rowRightBtn, top, ui::plusIcon, TFT_WHITE).draw(g);
+      (vol ? ui::speakerIcon : ui::sunIcon)(g, X(24), cy, ui::dim(vol ? TFT_WHITE : TFT_YELLOW));
+      ui::bar(g, X(52), cy - S(8), S(140), S(16), vol ? cfg.volume : cfg.brightness, vol ? VOLUME_MAX : BRIGHTNESS_MAX, vol ? TFT_CYAN : TFT_YELLOW);
+      rowBtn(rowLeftBtn, ui::minusIcon, TFT_WHITE).draw(g, top);
+      rowBtn(rowRightBtn, ui::plusIcon, TFT_WHITE).draw(g, top);
       break;
     }
     case 4:
-      ui::paletteIcon(g, 24, cy, ui::dim(TFT_WHITE));
-      ui::label(g, THEME_NAMES[cfg.theme < THEME_COUNT ? cfg.theme : 0], 52, cy, middle_left);
-      rowBtn(rowRightBtn, top, ui::nextIcon, TFT_CYAN).draw(g);
+      ui::paletteIcon(g, X(24), cy, ui::dim(TFT_WHITE));
+      ui::label(g, THEME_NAMES[cfg.theme < THEME_COUNT ? cfg.theme : 0], X(52), cy, middle_left);
+      rowBtn(rowRightBtn, ui::nextIcon, TFT_CYAN).draw(g, top);
       break;
     case 5:
-      ui::castIcon(g, 24, cy, ui::dim(ui::rgb(255, 42, 109)));
-      ui::label(g, "DLNA", 52, cy, middle_left);
-      ui::toggle(g, 258, cy - 15, cfg.dlna, TFT_CYAN);
+      ui::castIcon(g, X(24), cy, ui::dim(ui::rgb(255, 42, 109)));
+      ui::label(g, "DLNA", X(52), cy, middle_left);
+      ui::toggle(g, X(258), cy - S(15), cfg.dlna, TFT_CYAN);
       break;
     case 6:
-      ui::waveIcon(g, 24, cy, ui::dim(ui::rgb(255, 42, 109)));
-      ui::label(g, "Animations", 52, cy, middle_left);
-      ui::toggle(g, 258, cy - 15, cfg.animations, TFT_CYAN);
+      ui::waveIcon(g, X(24), cy, ui::dim(ui::rgb(255, 42, 109)));
+      ui::label(g, "Animations", X(52), cy, middle_left);
+      ui::toggle(g, X(258), cy - S(15), cfg.animations, TFT_CYAN);
       break;
     case 7:
-      ui::minimalIcon(g, 24, cy, ui::dim(ui::rgb(255, 42, 109)));
-      ui::label(g, "Minimal face", 52, cy, middle_left);
-      ui::toggle(g, 258, cy - 15, cfg.minimalFace, TFT_CYAN);
+      ui::minimalIcon(g, X(24), cy, ui::dim(ui::rgb(255, 42, 109)));
+      ui::label(g, "Minimal face", X(52), cy, middle_left);
+      ui::toggle(g, X(258), cy - S(15), cfg.minimalFace, TFT_CYAN);
       break;
     case 8: {
-      ui::lockIcon(g, 24, cy, ui::dim(certArmedAt ? TFT_RED : TFT_CYAN));
+      ui::lockIcon(g, X(24), cy, ui::dim(certArmedAt ? TFT_RED : TFT_CYAN));
       String label = tlsKey() ? String("TLS ") + String(tlsFingerprint()).substring(0, 8) : String("TLS error");
       if (authPairingPin()[0]) label = String("PIN ") + authPairingPin();
-      ui::smallLabel(g, certArmedAt ? "Tap again" : label.c_str(), 52, cy, middle_left, TFT_CYAN);
-      if (tlsKey()) rowBtn(rowLeftBtn, top, ui::lockIcon, TFT_CYAN).draw(g);
-      rowBtn(rowRightBtn, top, ui::retryIcon, (uint16_t)(certArmedAt ? TFT_RED : TFT_LIGHTGREY)).draw(g);
+      ui::smallLabel(g, certArmedAt ? "Tap again" : label.c_str(), X(52), cy, middle_left, TFT_CYAN);
+      if (tlsKey()) rowBtn(rowLeftBtn, ui::lockIcon, TFT_CYAN).draw(g, top);
+      rowBtn(rowRightBtn, ui::retryIcon, (uint16_t)(certArmedAt ? TFT_RED : TFT_LIGHTGREY)).draw(g, top);
       break;
     }
     case 9:
-      ui::upIcon(g, 24, cy, ui::dim(ui::rgb(255, 42, 109)));
-      ui::smallLabel(g, fwVersion().c_str(), 52, cy - 9, middle_left, TFT_CYAN);
-      ui::smallLabel(g, fwHash().c_str(), 52, cy + 9, middle_left, TFT_LIGHTGREY);
+      ui::upIcon(g, X(24), cy, ui::dim(ui::rgb(255, 42, 109)));
+      ui::smallLabel(g, fwVersion().c_str(), X(52), cy - S(9), middle_left, TFT_CYAN);
+      ui::smallLabel(g, fwHash().c_str(), X(52), cy + S(9), middle_left, TFT_LIGHTGREY);
       break;
     case 10:
-      ui::retryIcon(g, 24, cy, ui::dim(restartArmedAt ? TFT_RED : TFT_WHITE));
-      ui::label(g, restartArmedAt ? "Tap again" : "Restart", 52, cy, middle_left);
-      rowBtn(rowRightBtn, top, ui::retryIcon, (uint16_t)(restartArmedAt ? TFT_RED : TFT_LIGHTGREY)).draw(g);
+      ui::retryIcon(g, X(24), cy, ui::dim(restartArmedAt ? TFT_RED : TFT_WHITE));
+      ui::label(g, restartArmedAt ? "Tap again" : "Restart", X(52), cy, middle_left);
+      rowBtn(rowRightBtn, ui::retryIcon, (uint16_t)(restartArmedAt ? TFT_RED : TFT_LIGHTGREY)).draw(g, top);
       break;
   }
-  if (row < SET_ROWS - 1) g.drawFastHLine(8, top + SET_ROW - 1, 300, ui::dim(TFT_DARKGREY));
+  if (row < SET_ROWS - 1) g.drawFastHLine(X(8), top + S(SET_ROW) - 1, S(300), ui::dim(TFT_DARKGREY));
 }
 
 static void drawSettingsList() {
   int thumb = SET_VIEW * SET_VIEW / (SET_ROWS * SET_ROW);
   int thumbY = SET_HDR + (SET_VIEW - thumb) * setScroll / SET_MAX;
-  for (int top = SET_HDR; top < lcd.height(); top += face.height()) {
+  for (int top = S(SET_HDR); top < lcd.height(); top += face.height()) {
     int h = std::min<int>(face.height(), lcd.height() - top);
     ui::background(face, 0, 0, face.width(), h, top);
     for (int row = 0; row < SET_ROWS; row++) {
-      int y = SET_HDR + row * SET_ROW - setScroll - top;
-      if (y < h && y + SET_ROW > 0) drawSettingsRow(face, row, y);
+      int y = S(SET_HDR + row * SET_ROW - setScroll) - top;
+      if (y < h && y + S(SET_ROW) > 0) drawSettingsRow(face, row, y);
     }
-    face.fillRect(316, thumbY - top, 3, thumb, ui::dim(TFT_CYAN));
+    face.fillRect(X(316), S(thumbY) - top, S(3), S(thumb), ui::dim(TFT_CYAN));
     face.pushSprite(0, top);
   }
 }
@@ -538,10 +541,10 @@ static void drawSettingsHeader() {
 
 static void showSettings() {
   screen = Screen::Settings;
-  ui::clearRect(lcd, 0, 0, lcd.width(), SET_HDR);
+  ui::clearRect(lcd, 0, 0, lcd.width(), S(SET_HDR));
   setBackBtn.draw(lcd);
   drawSettingsHeader();
-  lcd.drawFastHLine(0, SET_HDR - 1, lcd.width(), ui::dim(ui::rgb(255, 42, 109)));
+  lcd.drawFastHLine(0, S(SET_HDR) - 1, lcd.width(), ui::dim(ui::rgb(255, 42, 109)));
   drawSettingsList();
 }
 
@@ -565,23 +568,23 @@ static const char DAY_LETTERS[] = "MTWTFSS";
 static void drawAlarmTime() {
   char buf[8];
   formatAlarm(buf, sizeof buf, editAlarm);
-  ui::clearRect(lcd, 60, 35, 200, 50);
-  ui::bigLabel(lcd, buf, 160, 60, TFT_YELLOW);
+  ui::clearRect(lcd, X(60), S(35), S(200), S(50));
+  ui::bigLabel(lcd, buf, X(160), S(60), TFT_YELLOW);
 }
 
 static void drawDays() {
   for (int i = 0; i < 7; i++) {
     bool set = editAlarm.days & (1 << i);
     int x = 5 + i * DAY_W;
-    lcd.fillRoundRect(x, DAYS_Y, DAY_W - 4, DAYS_H, ui::theme().square ? 0 : 6, set ? ui::dim(ui::theme().accent) : ui::buttonBg());
+    lcd.fillRoundRect(X(x), S(DAYS_Y), S(DAY_W - 4), S(DAYS_H), ui::theme().square ? 0 : S(6), set ? ui::dim(ui::theme().accent) : ui::buttonBg());
     char c[2] = {DAY_LETTERS[i], 0};
-    ui::smallLabel(lcd, c, x + (DAY_W - 4) / 2, DAYS_Y + DAYS_H / 2, middle_center, set ? TFT_BLACK : TFT_LIGHTGREY);
+    ui::smallLabel(lcd, c, X(x + (DAY_W - 4) / 2), S(DAYS_Y + DAYS_H / 2), middle_center, set ? TFT_BLACK : TFT_LIGHTGREY);
   }
 }
 
 static void drawAlarmSound() {
-  ui::clearRect(lcd, 0, 162, lcd.width(), 22);
-  ui::smallLabel(lcd, soundName(editAlarm.sound), 160, 173, middle_center, TFT_CYAN);
+  ui::clearRect(lcd, 0, S(162), lcd.width(), S(22));
+  ui::smallLabel(lcd, soundName(editAlarm.sound), X(160), S(173), middle_center, TFT_CYAN);
   soundBtn().draw(lcd);
 }
 
@@ -610,16 +613,16 @@ static void showAlarmEdit(int index) {
 static void drawAlarmRow(int i) {
   const AlarmEntry& a = alarms.items[i];
   int y = i * ROW_H;
-  ui::clearRect(lcd, 0, y, 248, ROW_H);
+  ui::clearRect(lcd, 0, S(y), X(248), S(ROW_H));
   char buf[8];
   formatAlarm(buf, sizeof buf, a);
-  ui::label(lcd, buf, 10, y + ROW_H / 2, middle_left);
+  ui::label(lcd, buf, X(10), S(y + ROW_H / 2), middle_left);
   if (!a.days) {
-    ui::smallLabel(lcd, "once", 100, y + ROW_H / 2, middle_left, TFT_LIGHTGREY);
+    ui::smallLabel(lcd, "once", X(100), S(y + ROW_H / 2), middle_left, TFT_LIGHTGREY);
   } else {
     for (int d = 0; d < 7; d++) {
       char c[2] = {DAY_LETTERS[d], 0};
-      ui::smallLabel(lcd, c, 104 + d * 20, y + ROW_H / 2, middle_center, a.days & (1 << d) ? TFT_CYAN : TFT_DARKGREY);
+      ui::smallLabel(lcd, c, X(104 + d * 20), S(y + ROW_H / 2), middle_center, a.days & (1 << d) ? TFT_CYAN : TFT_DARKGREY);
     }
   }
   rowToggleBtn(i).draw(lcd);
@@ -666,17 +669,17 @@ static void drawRadioTime(time_t t) {
   lastRadioMinute = now.tm_min;
   char buf[8];
   strftime(buf, sizeof buf, "%H:%M", &now);
-  ui::clearRect(lcd, 0, 0, lcd.width(), 40);
-  ui::label(lcd, buf, 160, 20);
+  ui::clearRect(lcd, 0, 0, lcd.width(), S(40));
+  ui::label(lcd, buf, X(160), S(20));
 }
 
 static void drawStation() {
   const Station* s = station(cfg.radioIndex);
   String name = castOn ? (castTitle.isEmpty() ? String("Cast") : castTitle) : s ? String(s->name) : String("-");
   if (name.length() > 24) name = name.substring(0, 23) + "~";
-  ui::clearRect(lcd, 0, 44, lcd.width(), 60);
-  if (castOn) ui::smallLabel(lcd, (String(appCastSource()) + (castPaused ? " - paused" : "")).c_str(), 160, 54, middle_center, ui::theme().accent);
-  ui::label(lcd, name.c_str(), 160, castOn ? 80 : 74);
+  ui::clearRect(lcd, 0, S(44), lcd.width(), S(60));
+  if (castOn) ui::smallLabel(lcd, (String(appCastSource()) + (castPaused ? " - paused" : "")).c_str(), X(160), S(54), middle_center, ui::theme().accent);
+  ui::label(lcd, name.c_str(), X(160), S(castOn ? 80 : 74));
 }
 
 static void showRadio() {
@@ -728,29 +731,29 @@ static void changeStation(int delta) {
 
 static void drawSunrise(uint32_t ms) {
   const ui::Theme& th = ui::theme();
-  const int HZ = 100, R = 34;
+  const int HZ = S(100), R = S(34);
   int p = std::min(ms, FADE_MS) * 100 / FADE_MS;
   uint16_t glow = th.decor ? th.sunBottom : th.accent;
-  for (int y = 0; y < HZ; y += 4) {
+  for (int y = 0; y < HZ; y += S(4)) {
     uint16_t base = th.bandCount > 1 ? ui::lerp(th.bands[0], th.bands[th.bandCount - 1], y, HZ) : th.bands[0];
-    face.fillRect(0, y, face.width(), 4, ui::scale(ui::lerp(ui::lerp(0, base, 30 + 70 * p / 100, 100), glow, y * p * 6, HZ * 1000)));
+    face.fillRect(0, y, face.width(), S(4), ui::scale(ui::lerp(ui::lerp(0, base, 30 + 70 * p / 100, 100), glow, y * p * 6, HZ * 1000)));
   }
   int cy = HZ + R - R * p / 100;
   uint16_t top = th.decor ? th.sunTop : th.accent;
   for (int y = std::max(cy - R, 0); y < std::min(cy + R + 1, HZ); y++) {
     int f = y - (cy - R);
-    if (th.decor && f * 100 / R > 55 && f % 5 < 2) continue;
+    if (th.decor && f * 100 / R > 55 && f % S(5) < S(2)) continue;
     int dx = sqrtf(R * R - (y - cy) * (y - cy));
-    face.drawFastHLine(160 - dx, y, 2 * dx + 1, ui::scale(ui::lerp(top, glow, f, 2 * R)));
+    face.drawFastHLine(X(160) - dx, y, 2 * dx + 1, ui::scale(ui::lerp(top, glow, f, 2 * R)));
   }
   ui::grid(face, HZ, face.height());
   if (th.amber)
-    for (int y = 0; y < face.height(); y += 3) face.drawFastHLine(0, y, face.width(), TFT_BLACK);
-  face.setFont(&fonts::Font7);
+    for (int y = 0; y < face.height(); y += S(3)) face.drawFastHLine(0, y, face.width(), TFT_BLACK);
+  ui::font(face, &fonts::Font7);
   face.setTextDatum(middle_center);
-  glowText(face, ringLabel, 160, 40, th.ringGlow, 2);
+  glowText(face, ringLabel, X(160), S(40), th.ringGlow, 2);
   face.setTextColor(ui::scale(th.ringDigits));
-  face.drawString(ringLabel, 160, 40);
+  face.drawString(ringLabel, X(160), S(40));
   face.pushSprite(0, 0);
 }
 
@@ -761,18 +764,18 @@ static void drawRinging() {
     drawSunrise(millis() - ringMs);
   } else {
     lcd.fillScreen(ui::scale(th.ringBg));
-    ui::bellIcon(lcd, 160, 24, ui::scale(th.ringDigits));
-    lcd.setFont(&fonts::Font7);
+    ui::bellIcon(lcd, X(160), S(24), ui::scale(th.ringDigits));
+    ui::font(lcd, &fonts::Font7);
     lcd.setTextDatum(middle_center);
-    glowText(lcd, ringLabel, 160, 88, th.ringGlow, 2);
+    glowText(lcd, ringLabel, X(160), S(88), th.ringGlow, 2);
     lcd.setTextColor(ui::scale(th.ringDigits));
-    lcd.drawString(ringLabel, 160, 88);
+    lcd.drawString(ringLabel, X(160), S(88));
   }
-  int r = th.square ? 0 : 10;
+  int r = th.square ? 0 : S(10);
   for (auto b : {std::make_pair(&snoozeBtn, std::make_pair(th.snoozeFill, th.snoozeIcon)),
                  std::make_pair(&stopBtn, std::make_pair(th.stopFill, th.stopIcon))}) {
-    lcd.fillRoundRect(b.first->x, b.first->y, b.first->w, b.first->h, r, ui::scale(b.second.first));
-    b.first->icon(lcd, b.first->x + b.first->w / 2, b.first->y + b.first->h / 2, ui::scale(b.second.second));
+    lcd.fillRoundRect(X(b.first->x), S(b.first->y), S(b.first->w), S(b.first->h), r, ui::scale(b.second.first));
+    b.first->icon(lcd, X(b.first->x) + S(b.first->w) / 2, S(b.first->y) + S(b.first->h) / 2, ui::scale(b.second.second));
   }
 }
 
@@ -855,15 +858,15 @@ static void renderFace(const struct tm& now, uint32_t t, bool anim) {
   char buf[32];
   int cx = face.width() / 2;
   uint32_t t4 = t % 4000;
-  ui::background(face, 0, 0, face.width(), face.height(), FACE_Y);
-  int bob = anim && th.chrome ? (int)lroundf(3 * sinf(t * 6.2832f / 4000)) : 0;
-  ui::sun(face, cx, face.height() + bob, 60, anim && !th.chrome ? (t / 20) % 300 : 0);
+  ui::background(face, 0, 0, face.width(), face.height(), S(FACE_Y));
+  int bob = anim && th.chrome ? (int)lroundf(S(3) * sinf(t * 6.2832f / 4000)) : 0;
+  ui::sun(face, cx, face.height() + bob, S(60), anim && !th.chrome ? (t / 20) % 300 : 0);
   face.setTextDatum(middle_center);
-  int ty = timeY();
+  int ty = S(timeY());
 
   strftime(buf, sizeof buf, "%H:%M:%S", &now);
-  face.setFont(&fonts::Font7);
-  int glitch = anim && th.amber && t4 >= 2490 && t4 < 2656 ? (t4 < 2573 ? 5 : -4) : 0;
+  ui::font(face, &fonts::Font7);
+  int glitch = anim && th.amber && t4 >= 2490 && t4 < 2656 ? (t4 < 2573 ? S(5) : S(-4)) : 0;
   int tx = cx + glitch;
   if (th.chrome) {
     glowText(face, buf, tx, ty, th.glow, -2);
@@ -878,40 +881,40 @@ static void renderFace(const struct tm& now, uint32_t t, bool anim) {
   face.drawString(buf, tx, ty);
   int tw = face.textWidth(buf);
   if (th.chrome) {
-    int shine = anim && t4 >= 2200 && t4 < 3400 ? -20 + (int)((t4 - 2200) * (tw + 60) / 1200) : -1000;
-    chromeDigits(face, cx - tw / 2, ty - 24, tw, 48, core, shine == -1000 ? -1000 : cx - tw / 2 + shine);
+    int shine = anim && t4 >= 2200 && t4 < 3400 ? S(-20) + (int)((t4 - 2200) * (tw + S(60)) / 1200) : -1000;
+    chromeDigits(face, cx - tw / 2, ty - S(24), tw, S(48), core, shine == -1000 ? -1000 : cx - tw / 2 + shine);
   }
-  if (anim && th.amber && (t / 500) % 2 == 0) face.fillRect(cx + tw / 2 + 4, ty - 22, 8, 44, core);
+  if (anim && th.amber && (t / 500) % 2 == 0) face.fillRect(cx + tw / 2 + S(4), ty - S(22), S(8), S(44), core);
 
   bool wx = weatherNow().valid;
   strftime(buf, sizeof buf, wx ? "%a %d %b" : "%a %d %b %Y", &now);
-  face.setFont(&fonts::FreeSans12pt7b);
+  ui::font(face, &fonts::FreeSans12pt7b);
   face.setTextColor(ui::dim(th.text));
   if (iconsHidden()) {
   } else if (wx) {
     face.setTextDatum(middle_left);
-    face.drawString(buf, 8, 114);
-    drawWeather(face, 114);
+    face.drawString(buf, X(8), S(114));
+    drawWeather(face, S(114));
   } else {
-    face.drawString(buf, cx, 114);
+    face.drawString(buf, cx, S(114));
   }
   if (th.amber) {
-    for (int y = 0; y < face.height(); y += 3) face.drawFastHLine(0, y, face.width(), TFT_BLACK);
+    for (int y = 0; y < face.height(); y += S(3)) face.drawFastHLine(0, y, face.width(), TFT_BLACK);
     if (anim) face.drawFastHLine(0, t4 * face.height() / 4000, face.width(), ui::scale(ui::lerp(0, th.accent, 4, 10)));
-    ui::stripe(face, 1);
+    ui::stripe(face, S(1));
   }
 }
 
 static void pushFaceRect(int x, int y, int w, int h) {
-  lcd.setClipRect(x, FACE_Y + y, w, h);
-  face.pushSprite(0, FACE_Y);
+  lcd.setClipRect(x, S(FACE_Y) + y, w, h);
+  face.pushSprite(0, S(FACE_Y));
   lcd.clearClipRect();
 }
 
 static void drawClock(const struct tm& now) {
   faceTime = now;
   renderFace(now, millis(), animating());
-  face.pushSprite(0, FACE_Y);
+  face.pushSprite(0, S(FACE_Y));
 }
 
 static void animTick() {
@@ -935,17 +938,17 @@ static void animTick() {
   uint32_t t4 = now % 4000;
   renderFace(faceTime, now, true);
   if (th.chrome) {
-    pushFaceRect(98, 74, 124, 66);
-    if (t4 >= 2200 && t4 < 3400 + FRAME_MS) pushFaceRect(0, timeY() - 26, 320, 52);
+    pushFaceRect(X(98), S(74), S(124), S(66));
+    if (t4 >= 2200 && t4 < 3400 + FRAME_MS) pushFaceRect(0, S(timeY() - 26), board::WIDTH, S(52));
   } else if (th.amber) {
-    pushFaceRect(0, timeY() - 34, 320, 64);
+    pushFaceRect(0, S(timeY() - 34), board::WIDTH, S(64));
     int y = t4 * face.height() / 4000, top = scanPrev < 0 || scanPrev > y ? y : scanPrev;
-    pushFaceRect(0, top, 320, y - top + 1);
-    if (scanPrev > y) pushFaceRect(0, scanPrev, 320, 1);
+    pushFaceRect(0, top, board::WIDTH, y - top + 1);
+    if (scanPrev > y) pushFaceRect(0, scanPrev, board::WIDTH, 1);
     scanPrev = y;
   } else {
-    pushFaceRect(16, timeY() - 36, 288, 72);
-    pushFaceRect(98, 78, 124, 62);
+    pushFaceRect(X(16), S(timeY() - 36), S(288), S(72));
+    pushFaceRect(X(98), S(78), S(124), S(62));
     floorPhase = (now % 1000) / 1000.0f;
     drawFloor();
   }
@@ -967,18 +970,18 @@ static void formatTimer(char* buf, size_t n) {
 static void floorOverlays(lgfx::LovyanGFX& g, int dy) {
   if (iconsHidden()) return;
   if (nextAlarmText[0]) {
-    if (ui::theme().decor) g.fillRoundRect(96, 205 + dy, 128, 28, 6, ui::scale(ui::lerp(0, ui::theme().bands[0], 9, 10)));
-    ui::bellIcon(g, 114, 218 + dy, ui::dim(TFT_YELLOW));
-    ui::label(g, nextAlarmText, 134, 218 + dy, middle_left);
+    if (ui::theme().decor) g.fillRoundRect(X(96), S(205 + dy), S(128), S(28), S(6), ui::scale(ui::lerp(0, ui::theme().bands[0], 9, 10)));
+    ui::bellIcon(g, X(114), S(218 + dy), ui::dim(TFT_YELLOW));
+    ui::label(g, nextAlarmText, X(134), S(218 + dy), middle_left);
   }
   if (voiceFailUntil) {
-    ui::voiceFailIcon(g, 22, 218 + dy);
+    ui::voiceFailIcon(g, X(22), S(218 + dy));
   } else if (timerState == TimerState::Running || timerState == TimerState::Paused) {
     char buf[8];
     formatTimer(buf, sizeof buf);
     uint16_t c = timerState == TimerState::Paused ? TFT_DARKGREY : TFT_YELLOW;
-    ui::hourglassIcon(g, 12, 218 + dy, ui::dim(c));
-    ui::smallLabel(g, buf, 26, 218 + dy, middle_left, c);
+    ui::hourglassIcon(g, X(12), S(218 + dy), ui::dim(c));
+    ui::smallLabel(g, buf, X(26), S(218 + dy), middle_left, c);
   }
 }
 
@@ -1016,15 +1019,15 @@ static void drawTimerDigits(bool force) {
   timerShown = s;
   char buf[8];
   formatTimer(buf, sizeof buf);
-  ui::clearRect(lcd, 0, 30, lcd.width(), 72);
-  ui::bigLabel(lcd, buf, 160, 66, timerState == TimerState::Paused ? TFT_DARKGREY : TFT_YELLOW);
+  ui::clearRect(lcd, 0, S(30), lcd.width(), S(72));
+  ui::bigLabel(lcd, buf, X(160), S(66), timerState == TimerState::Paused ? TFT_DARKGREY : TFT_YELLOW);
 }
 
 static void showTimer() {
   screen = Screen::Timer;
   ui::clear(lcd);
   if (timerState == TimerState::Off) {
-    ui::hourglassIcon(lcd, 160, 24, ui::dim(TFT_YELLOW));
+    ui::hourglassIcon(lcd, X(160), S(24), ui::dim(TFT_YELLOW));
     int bx, by, bw;
     for (int i = 0; presetRect(i, bx, by, bw); i++) {
       if (i < 6) ui::textButton(lcd, bx, by, bw, 58, TIMER_LABELS[i], TFT_CYAN);
@@ -1032,7 +1035,7 @@ static void showTimer() {
     }
     ui::textButton(lcd, timerSoundBtn.x, timerSoundBtn.y, timerSoundBtn.w, timerSoundBtn.h, TIMER_SOUNDS[cfg.timerSound], TFT_YELLOW);
   } else {
-    ui::hourglassIcon(lcd, 160, 16, ui::dim(TFT_YELLOW));
+    ui::hourglassIcon(lcd, X(160), S(16), ui::dim(TFT_YELLOW));
     timerMinusBtn.draw(lcd);
     timerPauseBtn().draw(lcd);
     timerPlusBtn.draw(lcd);
@@ -1050,8 +1053,8 @@ static void timerStart(uint32_t seconds) {
 static void drawCustomTime() {
   char buf[8];
   snprintf(buf, sizeof buf, "%02lu:%02lu", (unsigned long)(customSec / 60), (unsigned long)(customSec % 60));
-  ui::clearRect(lcd, 60, 35, 200, 50);
-  ui::bigLabel(lcd, buf, 160, 60, TFT_YELLOW);
+  ui::clearRect(lcd, X(60), S(35), S(200), S(50));
+  ui::bigLabel(lcd, buf, X(160), S(60), TFT_YELLOW);
 }
 
 static void showTimerSet() {
@@ -1085,14 +1088,14 @@ static void timerAdjust(int32_t ms) {
 static void drawTimerRing() {
   const ui::Theme& th = ui::theme();
   lcd.fillScreen(ui::scale(th.ringBg));
-  ui::hourglassIcon(lcd, 160, 30, ui::scale(th.ringDigits));
-  lcd.setFont(&fonts::Font7);
+  ui::hourglassIcon(lcd, X(160), S(30), ui::scale(th.ringDigits));
+  ui::font(lcd, &fonts::Font7);
   lcd.setTextDatum(middle_center);
-  glowText(lcd, "00:00", 160, 88, th.ringGlow, 2);
+  glowText(lcd, "00:00", X(160), S(88), th.ringGlow, 2);
   lcd.setTextColor(ui::scale(th.ringDigits));
-  lcd.drawString("00:00", 160, 88);
-  lcd.fillRoundRect(timerStopBtn.x, timerStopBtn.y, timerStopBtn.w, timerStopBtn.h, th.square ? 0 : 10, ui::scale(th.stopFill));
-  ui::closeIcon(lcd, 160, 185, ui::scale(th.stopIcon));
+  lcd.drawString("00:00", X(160), S(88));
+  lcd.fillRoundRect(X(timerStopBtn.x), S(timerStopBtn.y), S(timerStopBtn.w), S(timerStopBtn.h), th.square ? 0 : S(10), ui::scale(th.stopFill));
+  ui::closeIcon(lcd, X(160), S(185), ui::scale(th.stopIcon));
 }
 
 static void startTimerRing() {
@@ -1385,9 +1388,9 @@ void setup() {
   setBrightness(cfg.brightness);
   lcd.setRotation(board::ROTATION);
   face.setPsram(true);
-  if (!face.createSprite(lcd.width(), 140)) Serial.println("face sprite alloc failed");
+  if (!face.createSprite(lcd.width(), S(140))) Serial.println("face sprite alloc failed");
   floorStrip.setPsram(true);
-  floorStrip.createSprite(lcd.width(), 40);
+  floorStrip.createSprite(lcd.width(), S(40));
   if (board::PANEL_READBACK) printControllerId();
   ui::clear(lcd);
   if (audioBegin()) audioSetVolume(cfg.volume, VOLUME_MAX);
@@ -1616,7 +1619,7 @@ void appPlayVoice(const char* path) {
   voiceHeard = false;
   voiceStatus = "Playing";
   audioPlayFile(path, false);
-  if (screen == Screen::Clock) ui::speakerIcon(lcd, 30, 218, ui::dim(TFT_GREEN));
+  if (screen == Screen::Clock) ui::speakerIcon(lcd, X(30), S(218), ui::dim(TFT_GREEN));
 }
 
 const char* appVoiceStatus() { return voiceStatus.c_str(); }
@@ -1686,13 +1689,13 @@ void appOta(int percent) {
     dropCast();
     audioStop();
     ui::clear(lcd);
-    ui::retryIcon(lcd, 160, 70, ui::dim(TFT_CYAN));
-    ui::label(lcd, "Updating", 160, 120);
-    lcd.drawRect(40, 150, 240, 20, ui::dim(TFT_CYAN));
+    ui::retryIcon(lcd, X(160), S(70), ui::dim(TFT_CYAN));
+    ui::label(lcd, "Updating", X(160), S(120));
+    lcd.drawRect(X(40), S(150), S(240), S(20), ui::dim(TFT_CYAN));
   } else if (percent > 0 && percent < 100) {
-    lcd.fillRect(42, 152, 236 * percent / 100, 16, ui::dim(TFT_CYAN));
+    lcd.fillRect(X(42), S(152), S(236) * percent / 100, S(16), ui::dim(TFT_CYAN));
   } else if (percent == 100) {
-    lcd.fillRect(42, 152, 236, 16, ui::dim(TFT_GREEN));
+    lcd.fillRect(X(42), S(152), S(236), S(16), ui::dim(TFT_GREEN));
     delay(500);
     ESP.restart();
   } else if (screen == Screen::Updating) {
@@ -1715,8 +1718,8 @@ static void rebootTick() {
   markFirmwareValid();
   audioStop();
   ui::clear(lcd);
-  ui::retryIcon(lcd, 160, 90, ui::dim(TFT_CYAN));
-  ui::label(lcd, "Restarting...", 160, 140);
+  ui::retryIcon(lcd, X(160), S(90), ui::dim(TFT_CYAN));
+  ui::label(lcd, "Restarting...", X(160), S(140));
   delay(400);
   ESP.restart();
 }

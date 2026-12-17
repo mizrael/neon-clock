@@ -1,6 +1,6 @@
 # neonclock-40 (proposed)
 
-A larger model: 4.0" 480×320 SPI touch screen, stereo speakers and a microphone. **Not assembled yet**: the firmware builds (`pio run -e neonclock-40`), but nothing here has been tested on hardware.
+A larger model: 4.0" 480×320 SPI touch screen, stereo speakers and a microphone. **Not assembled yet**: the firmware builds (`pio run -e neonclock-40`); nothing is tested on hardware.
 
 ## Parts
 - ESP32-S3 N16R8 devkit
@@ -52,6 +52,6 @@ The MAX98357A picks its channel from the voltage on SD (100 kΩ internal pull-do
 Two amps at 5 V can draw over 1 A on loud peaks. Use a 2 A USB supply, and add a 470 µF cap across 5V/GND near the amps if the board browns out.
 
 ## Screen
-- Display SDO stays unconnected because the panel's SDO doesn't tri-state and would block touch reads on the shared MISO. Screenshots (`/api/screenshot`) return 501 on this model.
+- Display SDO stays unconnected: it doesn't tri-state and would block touch reads on the shared MISO. So `/api/screenshot` returns 501.
 - Brightness drives the backlight by PWM instead of dimming colors.
 - The UI is the 2.4" layout scaled 4/3 and centered.

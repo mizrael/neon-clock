@@ -2,6 +2,8 @@
 
 #include <Arduino.h>
 
+#include "layout.hpp"
+
 Touch touchPoll(LGFX& lcd, int& x, int& y) {
   static bool down = false;
   static uint32_t next = 0;
@@ -9,8 +11,8 @@ Touch touchPoll(LGFX& lcd, int& x, int& y) {
   int px, py;
   bool pressed = boardTouch(lcd, px, py);
   if (pressed) {
-    lastX = px;
-    lastY = py;
+    lastX = constrain(layout::logicalX(px), 0, layout::W - 1);
+    lastY = constrain(layout::logicalY(py), 0, layout::H - 1);
   }
   Touch ev = Touch::None;
   if (pressed && !down) {

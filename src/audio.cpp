@@ -284,7 +284,7 @@ bool audioBegin() {
   };
   queue = xQueueCreate(8, sizeof(Cmd));
   ok = ok && queue && xTaskCreatePinnedToCore(task, "audio", 12288, nullptr, 2, nullptr, 0) == pdPASS;
-  Serial.printf("Audio %s (BCLK %d, LRC %d, DIN %d)\n", ok ? "started" : "failed", PIN_BCLK, PIN_LRC, PIN_DIN);
+  Serial.printf("Audio %s, %s (BCLK %d, LRC %d, DIN %d)\n", ok ? "started" : "failed", board::STEREO ? "stereo" : "mono mix", PIN_BCLK, PIN_LRC, PIN_DIN);
   return ok;
 }
 

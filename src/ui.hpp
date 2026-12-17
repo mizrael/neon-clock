@@ -47,7 +47,7 @@ inline uint16_t lerp(uint16_t a, uint16_t b, int num, int den) {
 
 inline uint16_t scale(uint16_t c) {
   uint8_t l = brightness();
-  return l >= BRIGHTNESS_MAX ? c : lerp(0, c, l, BRIGHTNESS_MAX);
+  return board::BACKLIGHT_PWM || l >= BRIGHTNESS_MAX ? c : lerp(0, c, l, BRIGHTNESS_MAX);
 }
 
 inline uint16_t tint(uint16_t c) {

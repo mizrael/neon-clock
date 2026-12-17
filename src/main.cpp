@@ -15,6 +15,7 @@
 #include "stations.hpp"
 #include "store.hpp"
 #include "https.hpp"
+#include "mic.hpp"
 #include "tls.hpp"
 #include "touch.hpp"
 #include "ui.hpp"
@@ -210,6 +211,12 @@ static void printControllerId() {
   printId(0xD3);
   printId(0x0A);
   printId(0x09);
+}
+
+static void setBrightness(uint8_t level) {
+  static const uint8_t BACKLIGHT[BRIGHTNESS_MAX] = {8, 32, 80, 160, 255};
+  ui::brightness() = level;
+  if (board::BACKLIGHT_PWM) lcd.setBrightness(BACKLIGHT[constrain(level, 1, BRIGHTNESS_MAX) - 1]);
 }
 
 static const int FACE_Y = 56;
@@ -1124,7 +1131,7 @@ static void changeVolume(int delta) {
 static void changeBrightness(int delta) {
   cfg.brightness = constrain(cfg.brightness + delta, 1, BRIGHTNESS_MAX);
   saveConfig(cfg);
-  ui::brightness() = cfg.brightness;
+  setBrightness(cfg.brightness);
   showSettings();
 }
 
@@ -1375,6 +1382,7 @@ void setup() {
   ui::brightness() = cfg.brightness;
   ui::themeIndex() = cfg.theme;
   lcd.init();
+  setBrightness(cfg.brightness);
   lcd.setRotation(board::ROTATION);
   face.setPsram(true);
   if (!face.createSprite(lcd.width(), 140)) Serial.println("face sprite alloc failed");
@@ -1383,6 +1391,7 @@ void setup() {
   if (board::PANEL_READBACK) printControllerId();
   ui::clear(lcd);
   if (audioBegin()) audioSetVolume(cfg.volume, VOLUME_MAX);
+  micBegin();
   connectStored();
 }
 
@@ -1545,7 +1554,7 @@ void appSetVolume(uint8_t level) {
 void appSetBrightness(uint8_t level) {
   cfg.brightness = level;
   saveConfig(cfg);
-  ui::brightness() = cfg.brightness;
+  setBrightness(cfg.brightness);
   refreshScreen();
 }
 

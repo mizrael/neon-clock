@@ -6,7 +6,12 @@ Touch touchPoll(LGFX& lcd, int& x, int& y) {
   static bool down = false;
   static uint32_t next = 0;
   static int lastX, lastY;
-  bool pressed = boardTouch(lcd, lastX, lastY);
+  int px, py;
+  bool pressed = boardTouch(lcd, px, py);
+  if (pressed) {
+    lastX = px;
+    lastY = py;
+  }
   Touch ev = Touch::None;
   if (pressed && !down) {
     ev = Touch::Tap;

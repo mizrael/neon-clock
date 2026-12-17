@@ -1,10 +1,10 @@
 # Notes
 
-- [boards](boards.md): one env per model, board.hpp contents, capabilities
+- [boards](boards.md): one env per model, board.hpp contents, capabilities, neonclock-40 bus and panel choices
 - [display](display.md): controller, platform pin, bus speed, touch pins and calibration
 - [wifi](wifi.md): credential storage, setup AP and captive portal
 - [ui](ui.md): in-house UI kit and screen structure
-- [audio](audio.md): I2S amp pins, driver, volume
+- [audio](audio.md): I2S amp pins, driver, volume, stereo amps and mic (neonclock-40)
 - [alarm](alarm.md): alarm logic, snooze, stored config
 - [radio](radio.md): audio library pin, audio task, stations, phone page, alarm fallback
 - [sounds](sounds.md): alarm sound kinds, custom upload, LittleFS partition, fallback

@@ -7,8 +7,9 @@
 #include <soc/gpio_sig_map.h>
 
 namespace board {
-constexpr int WIDTH = 320, HEIGHT = 240, ROTATION = 5;
+constexpr int WIDTH = 320, HEIGHT = 240, ROTATION = 5, SCALE_NUM = 1, SCALE_DEN = 1;
 constexpr int I2S_BCLK = 42, I2S_LRC = 41, I2S_DIN = 40;
+constexpr int MIC_SCK = -1, MIC_WS = -1, MIC_SD = -1;
 constexpr bool HAS_MIC = false, STEREO = false, PANEL_READBACK = true, BACKLIGHT_PWM = false;
 }
 

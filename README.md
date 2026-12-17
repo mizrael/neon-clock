@@ -59,7 +59,18 @@ Device frames are read back from the panel's RAM (`GET /api/screenshot`); web sh
 |---|---|---|---|
 | <img src="docs/screenshots/web-alarms.png" width="200"> | <img src="docs/screenshots/web-timer.png" width="200"> | <img src="docs/screenshots/web-radio.png" width="200"> | <img src="docs/screenshots/web-settings.png" width="200"> |
 
+## Models
+
+| Model | Env | Screen | Audio | Status |
+|---|---|---|---|---|
+| neonclock-24 | `neonclock-24` | 2.4" 320×240 8-bit parallel ILI9341, resistive touch | 1 × MAX98357A (mono mix) | Installed |
+| neonclock-40 | `neonclock-40` | 4.0" 480×320 SPI ILI9488, XPT2046 touch, PWM backlight | 2 × MAX98357A (stereo), INMP441 mic | Proposed, not assembled |
+
+Both share one codebase; board code lives in `src/boards/<model>/` and cases in `enclosure/<model>/`.
+
 ## Wiring
+
+### neonclock-24 (installed)
 
 The firmware defines the [LCD bus and control pins](src/boards/neonclock-24/board.hpp) and [shared touch pins](src/boards/neonclock-24/touch.cpp).
 
@@ -77,6 +88,20 @@ The firmware defines the [LCD bus and control pins](src/boards/neonclock-24/boar
 MAX98357A amp: DIN → GPIO 40, BCLK → GPIO 42, LRC → GPIO 41, VCC → 5V, GND → GND.
 
 The bus runs at 8 MHz; keep the jumpers short (see [docs/notes/display.md](docs/notes/display.md)). The case is in [enclosure/neonclock-24/](enclosure/neonclock-24/) with print and assembly notes in [docs/notes/enclosure.md](docs/notes/enclosure.md).
+
+### neonclock-40 (proposed)
+
+Not assembled or tested yet. Amp channel resistors and power notes are in the [neonclock-40 guide](docs/guide/neonclock-40.md).
+
+| Part | ESP32-S3 |
+|---|---|
+| TFT SCK + T_CLK / SDI + T_DIN / T_DO | GPIO 12 / 11 / 13 (TFT SDO not connected) |
+| TFT CS / D/C / RESET / LED | GPIO 10 / 9 / 8 / 14 |
+| Touch T_CS / T_IRQ | GPIO 15 / 16 |
+| Both amps BCLK / LRC / DIN | GPIO 42 / 41 / 40 |
+| Left amp SD / right amp SD | VIN / 620 kΩ to VIN (390 kΩ without the breakout's 1 MΩ) |
+| Mic SCK / WS / SD (L/R to GND, SD 100 kΩ to GND) | GPIO 4 / 5 / 6 |
+| Encoder A / B / SW (reserved) | GPIO 1 / 2 / 21 |
 
 ## Setup
 
@@ -110,7 +135,7 @@ For phone push notifications with [ntfy](https://ntfy.sh), use `https://ntfy.sh/
 To build without flashing, run `pio run -j 2`. The [TLS backport](docs/notes/dependencies.md) requires `curl` and downloads checksum-verified sources on the first build.
 
 ```sh
-pio run -e neonclock-24 -t upload
+pio run -e neonclock-24 -t upload   # or -e neonclock-40
 ```
 
 After the first USB flash, update over WiFi using Firmware in web Settings or the [OTA script](docs/notes/ota.md).

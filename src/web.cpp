@@ -13,6 +13,7 @@
 #include "board.hpp"
 #include "dlna.hpp"
 #include "https.hpp"
+#include "mic.hpp"
 #include "sounds.hpp"
 #include "tls.hpp"
 #include "version.hpp"
@@ -524,6 +525,7 @@ static void handleState() {
   json += ",\"heap\":" + String(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)) + ",\"heapMin\":" +
           String(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL)) + ",\"heapBlock\":" +
           String(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+  if (board::HAS_MIC) json += ",\"mic\":" + String(micLevel(), 1);
   json += ",\"ringing\":" + String(appRinging() ? "true" : "false");
   json += ",\"timer\":{\"state\":" + String(appTimerState()) + ",\"left\":" + String(appTimerLeft()) + ",\"sound\":" + String(c.timerSound) + ",\"sounds\":[";
   for (int i = 0; i < TIMER_SOUND_COUNT; i++) json += String(i ? ",\"" : "\"") + appTimerSoundName(i) + "\"";

@@ -89,9 +89,9 @@ static String page(const String& options) {
 
 static void drawSetupScreen(LGFX& lcd, const String& qr, const ui::Button* cancel) {
   lcd.fillScreen(TFT_BLACK);
-  int size = lcd.height() - 20;
-  lcd.qrcode(qr.c_str(), 10, 10, size, 1, true);
-  ui::wifiIcon(lcd, size + 20 + (lcd.width() - size - 20) / 2, 60, TFT_CYAN);
+  int size = layout::S(layout::H - 20);
+  lcd.qrcode(qr.c_str(), layout::X(10), layout::S(10), size, 1, true);
+  ui::wifiIcon(lcd, layout::X(280), layout::S(60), TFT_CYAN);
   if (cancel) cancel->draw(lcd);
 }
 
@@ -130,7 +130,7 @@ SetupResult runSetup(LGFX& lcd, bool cancellable) {
   });
   server.begin();
 
-  ui::Button cancel{lcd.width() - 70, lcd.height() - 70, 60, 60, ui::backIcon, TFT_WHITE};
+  ui::Button cancel{layout::W - 70, layout::H - 70, 60, 60, ui::backIcon, TFT_WHITE};
   drawSetupScreen(lcd, "WIFI:T:WPA;S:" + apSsid + ";P:" + apPass + ";;", cancellable ? &cancel : nullptr);
 
   bool cancelled = false;

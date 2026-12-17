@@ -10,6 +10,7 @@
 #include "app.hpp"
 #include "config.h"
 #include "auth.hpp"
+#include "board.hpp"
 #include "dlna.hpp"
 #include "https.hpp"
 #include "sounds.hpp"
@@ -736,8 +737,9 @@ static void handleScreen() {
 
 static void handleScreenshot() {
   if (!guard()) return;
+  if (!board::PANEL_READBACK) return server.send(501, "text/plain", "Panel readback not supported");
   if (authPairingPin()[0]) return server.send(403, "text/plain", "Pairing in progress");
-  const int W = 320, H = 240, ROWS = 8, ROW_BYTES = W * 3;
+  const int W = board::WIDTH, H = board::HEIGHT, ROWS = 8, ROW_BYTES = W * 3;
   const uint32_t size = 54 + ROW_BYTES * H;
   uint8_t head[54] = {'B', 'M'};
   auto put = [&](int at, uint32_t v) { memcpy(head + at, &v, 4); };

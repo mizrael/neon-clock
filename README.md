@@ -61,7 +61,7 @@ Device frames are read back from the panel's RAM (`GET /api/screenshot`); web sh
 
 ## Wiring
 
-The firmware defines the [LCD bus and control pins](src/display.hpp) and [shared touch pins](src/touch.cpp).
+The firmware defines the [LCD bus and control pins](src/boards/neonclock-24/board.hpp) and [shared touch pins](src/boards/neonclock-24/touch.cpp).
 
 | Shield | ESP32-S3 |
 |---|---|
@@ -76,7 +76,7 @@ The firmware defines the [LCD bus and control pins](src/display.hpp) and [shared
 
 MAX98357A amp: DIN → GPIO 40, BCLK → GPIO 42, LRC → GPIO 41, VCC → 5V, GND → GND.
 
-The bus runs at 8 MHz; keep the jumpers short (see [docs/notes/display.md](docs/notes/display.md)). The case is in [enclosure/](enclosure/) with print and assembly notes in [docs/notes/enclosure.md](docs/notes/enclosure.md).
+The bus runs at 8 MHz; keep the jumpers short (see [docs/notes/display.md](docs/notes/display.md)). The case is in [enclosure/neonclock-24/](enclosure/neonclock-24/) with print and assembly notes in [docs/notes/enclosure.md](docs/notes/enclosure.md).
 
 ## Setup
 
@@ -110,7 +110,7 @@ For phone push notifications with [ntfy](https://ntfy.sh), use `https://ntfy.sh/
 To build without flashing, run `pio run -j 2`. The [TLS backport](docs/notes/dependencies.md) requires `curl` and downloads checksum-verified sources on the first build.
 
 ```sh
-pio run -e esp32-s3-n16r8 -t upload
+pio run -e neonclock-24 -t upload
 ```
 
 After the first USB flash, update over WiFi using Firmware in web Settings or the [OTA script](docs/notes/ota.md).

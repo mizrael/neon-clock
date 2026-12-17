@@ -1,5 +1,6 @@
 # Notes
 
+- [boards](boards.md): one env per model, board.hpp contents, capabilities
 - [display](display.md): controller, platform pin, bus speed, touch pins and calibration
 - [wifi](wifi.md): credential storage, setup AP and captive portal
 - [ui](ui.md): in-house UI kit and screen structure

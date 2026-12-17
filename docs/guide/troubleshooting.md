@@ -6,7 +6,7 @@ The chip is stuck in its ROM loader, usually after a USB serial monitor opened t
 
 1. Unplug any serial monitor.
 2. Press **RST** once. If the clock comes back, done.
-3. If not, flash over USB in download mode: hold **BOOT**, tap **RST**, release **BOOT**, then run `pio run -e esp32-s3-n16r8 -t upload`. Tap **RST** afterwards; the board doesn't leave download mode on its own.
+3. If not, flash over USB in download mode: hold **BOOT**, tap **RST**, release **BOOT**, then run `pio run -e neonclock-24 -t upload`. Tap **RST** afterwards; the board doesn't leave download mode on its own.
 
 Avoid opening the serial port on a running clock; use `GET /api/state` to check it instead.
 

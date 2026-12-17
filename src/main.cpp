@@ -9,7 +9,7 @@
 #include "audio.hpp"
 #include "auth.hpp"
 #include "config.h"
-#include "display.hpp"
+#include "board.hpp"
 #include "dlna.hpp"
 #include "sounds.hpp"
 #include "stations.hpp"
@@ -1375,12 +1375,12 @@ void setup() {
   ui::brightness() = cfg.brightness;
   ui::themeIndex() = cfg.theme;
   lcd.init();
-  lcd.setRotation(5);
+  lcd.setRotation(board::ROTATION);
   face.setPsram(true);
   if (!face.createSprite(lcd.width(), 140)) Serial.println("face sprite alloc failed");
   floorStrip.setPsram(true);
   floorStrip.createSprite(lcd.width(), 40);
-  printControllerId();
+  if (board::PANEL_READBACK) printControllerId();
   ui::clear(lcd);
   if (audioBegin()) audioSetVolume(cfg.volume, VOLUME_MAX);
   connectStored();

@@ -2,6 +2,7 @@
 
 #define LGFX_USE_V1
 #include <LovyanGFX.hpp>
+#include <hal/gpio_ll.h>
 #include <soc/gpio_reg.h>
 #include <soc/gpio_sig_map.h>
 
@@ -24,8 +25,12 @@ struct Panel_ILI9341_Mcufriend : public lgfx::Panel_ILI9341 {
 
 struct Bus_Parallel8_Readable : public lgfx::Bus_Parallel8 {
   void beginRead(void) override {
+    wait();
+    for (int8_t pin : config().pin_data) {
+      gpio_ll_output_disable(&GPIO, pin);
+      REG_WRITE(GPIO_FUNC0_OUT_SEL_CFG_REG + pin * 4, SIG_GPIO_OUT_IDX);
+    }
     lgfx::Bus_Parallel8::beginRead();
-    for (int8_t pin : config().pin_data) REG_WRITE(GPIO_FUNC0_OUT_SEL_CFG_REG + pin * 4, SIG_GPIO_OUT_IDX);
   }
 };
 

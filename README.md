@@ -99,8 +99,8 @@ Not assembled or tested yet. Amp channel resistors and power notes are in the [n
 | TFT CS / D/C / RESET / LED | GPIO 10 / 9 / 8 / 14 |
 | Touch T_CS / T_IRQ | GPIO 15 / 16 |
 | Both amps BCLK / LRC / DIN | GPIO 42 / 41 / 40 |
-| Left amp SD / right amp SD | VIN / 470 kΩ to VIN |
-| Mic SCK / WS / SD (L/R to GND) | GPIO 4 / 5 / 6 |
+| Left amp SD / right amp SD | VIN / 620 kΩ to VIN (390 kΩ without the breakout's 1 MΩ) |
+| Mic SCK / WS / SD (L/R to GND, SD 100 kΩ to GND) | GPIO 4 / 5 / 6 |
 | Encoder A / B / SW (reserved) | GPIO 1 / 2 / 21 |
 
 ## Setup

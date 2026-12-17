@@ -31,21 +31,23 @@ A larger model: 4.0" 480×320 SPI touch screen, stereo speakers and a microphone
 | Both amps | DIN | GPIO 40 |
 | Both amps | VIN / GND | 5V / GND |
 | Left amp | SD | VIN (5V) directly |
-| Right amp | SD | 470 kΩ to VIN |
+| Right amp | SD | 620 kΩ to VIN (390 kΩ if the breakout has no 1 MΩ SD pull-up) |
 | Mic | SCK | GPIO 4 |
 | Mic | WS | GPIO 5 |
-| Mic | SD | GPIO 6 |
+| Mic | SD | GPIO 6, plus 100 kΩ to GND unless the breakout has it |
 | Mic | L/R | GND |
 | Mic | VDD / GND | 3V3 / GND |
 | Encoder (reserved) | A / B / SW | GPIO 1 / 2 / 21 |
 
-Free: GPIO 7, 17, 18, 38, 39, 47, 48. Avoided: 0, 3, 45, 46 (strapping), 19, 20 (USB), 26–32 (flash), 33–37 (octal PSRAM), 43, 44 (UART0).
+Free: GPIO 7, 17, 18, 39, 47. GPIO 48 (DevKitC-1 v1.0) or 38 (v1.1) drives the onboard RGB LED, so it's left alone. Avoided: 0, 3, 45, 46 (strapping), 19, 20 (USB), 26–32 (flash), 33–37 (octal PSRAM), 43, 44 (UART0).
 
 ## Stereo amps
 The MAX98357A picks its channel from the voltage on SD (100 kΩ internal pull-down): above 1.4 V left, 0.77–1.4 V right, 0.16–0.77 V (L+R)/2, below 0.16 V off. Most breakouts also have 1 MΩ from SD to VIN, which gives the mono mix at 5 V.
 - **Left amp:** SD straight to VIN, about 5 V.
-- **Right amp:** 470 kΩ from SD to VIN. That gives about 1.19 V with the breakout's 1 MΩ, or 0.88 V without it.
-- Check with a meter before connecting speakers: the right amp's SD should read 0.9–1.3 V.
+- **Right amp:** guaranteed right-only window is 0.825–1.245 V. Aim for about 1.05 V:
+  - breakout with the 1 MΩ SD pull-up: add **620 kΩ** from SD to VIN (1 MΩ ∥ 620 kΩ = 383 kΩ, so 0.92–1.16 V across 4.75–5.25 V and a 92–108 kΩ internal pull-down);
+  - breakout without it: **390 kΩ** from SD to VIN (0.91–1.14 V).
+- Before connecting speakers, measure SD on the right amp: 0.85–1.2 V. Then play a left/right test track and check each speaker.
 
 Two amps at 5 V can draw over 1 A on loud peaks. Use a 2 A USB supply, and add a 470 µF cap across 5V/GND near the amps if the board browns out.
 

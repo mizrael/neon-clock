@@ -8,5 +8,5 @@
 - Enclosures live in `enclosure/<model>/`.
 - The env was `esp32-s3-n16r8`. The rename changes only the build directory; NVS, pairing and the TLS certificate are untouched.
 - neonclock-40 touch shares the display SPI bus (SCK/MOSI) and owns MISO; the display's SDO stays unconnected because ILI9488 SDO doesn't tri-state. Chosen over separate touch pins: no extra GPIOs, LovyanGFX arbitrates the bus.
-- neonclock-40 pins use the SPI2 IO_MUX set (10–13) so the panel can run at 40 MHz. RGB666 full frame is 460,800 B, about 92 ms at 40 MHz; animations push dirty rects only. Measure on hardware.
-- Many 4.0" 14-pin SPI modules ship with ST7796S, not ILI9488 (same 55.68 × 83.52 mm glass). If the screen stays white or garbled, swap `Panel_ILI9488` for `Panel_ST7796` in the board's `board.hpp` (RGB565, faster).
+- neonclock-40 pins use the SPI2 IO_MUX set (10–13) for clean edges. The panel runs at 20 MHz (ILI9488 4-wire write limit). RGB666 full frame is 460,800 B, about 184 ms; animations push dirty rects only. Try 40 MHz on the bench and keep it only if pixels stay clean.
+- Many 4.0" 14-pin SPI modules ship with ST7796S, not ILI9488 (same 55.68 × 83.52 mm glass). If the screen stays white or garbled, swap `Panel_ILI9488` for `Panel_ST7796` in the board's `board.hpp` (RGB565, faster, its SDO tri-states).

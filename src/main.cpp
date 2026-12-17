@@ -453,7 +453,8 @@ static void drawSettingsRow(lgfx::LovyanGFX& g, int row, int top) {
     case 0: {
       String ssid, pass;
       loadCreds(ssid, pass);
-      if (ssid.length() > 13) ssid = ssid.substring(0, 12) + "~";
+      const unsigned SSID_MAX = layout::SCALED ? 11 : 13;
+      if (ssid.length() > SSID_MAX) ssid = ssid.substring(0, SSID_MAX - 1) + "~";
       ui::wifiIcon(g, X(24), cy - S(4), ui::dim(WiFi.status() == WL_CONNECTED ? TFT_GREEN : TFT_RED));
       ui::label(g, ssid.c_str(), X(52), cy, middle_left);
       rowBtn(rowRightBtn, ui::wifiIcon, TFT_CYAN).draw(g, top);

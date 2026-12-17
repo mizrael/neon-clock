@@ -2,7 +2,7 @@
 
 #include <Arduino.h>
 
-#include "display.hpp"
+#include "board.hpp"
 
 bool loadCreds(String& ssid, String& pass);
 bool connectWifi(const String& ssid, const String& pass);

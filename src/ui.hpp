@@ -1,6 +1,6 @@
 #pragma once
 
-#include "display.hpp"
+#include "board.hpp"
 #include "store.hpp"
 
 namespace ui {

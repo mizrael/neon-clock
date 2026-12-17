@@ -6,6 +6,12 @@
 #include <soc/gpio_reg.h>
 #include <soc/gpio_sig_map.h>
 
+namespace board {
+constexpr int WIDTH = 320, HEIGHT = 240, ROTATION = 5;
+constexpr int I2S_BCLK = 42, I2S_LRC = 41, I2S_DIN = 40;
+constexpr bool HAS_MIC = false, STEREO = false, PANEL_READBACK = true, BACKLIGHT_PWM = false;
+}
+
 struct Panel_ILI9341_Mcufriend : public lgfx::Panel_ILI9341 {
   const uint8_t* getInitCommands(uint8_t listno) const override {
     static constexpr uint8_t list0[] = {

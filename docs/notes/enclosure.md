@@ -1,6 +1,6 @@
 # Enclosure: cream retro mini TV
 
-The model is `enclosure/enclosure.scad`, outer size 95 W × 110 H × 70 D mm. Set `part` to `shell`, `bezel`, `back` or `tray` to export a printable part, or to `preview` or `inside` to render the assembly. The STLs in `enclosure/stl/` are already in print orientation.
+The model is `enclosure/neonclock-24/enclosure.scad`, outer size 95 W × 110 H × 70 D mm. Set `part` to `shell`, `bezel`, `back` or `tray` to export a printable part, or to `preview` or `inside` to render the assembly. The STLs in `enclosure/neonclock-24/stl/` are already in print orientation.
 
 ## Printing (Bambu Studio, no supports)
 | Part | Colour | Orientation |

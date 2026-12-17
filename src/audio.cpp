@@ -7,10 +7,11 @@
 #include <esp_rom_gpio.h>
 #include <soc/gpio_sig_map.h>
 
+#include "board.hpp"
 #include "stations.hpp"
 
 static const int TONE_RATE = 22050;
-static const int PIN_BCLK = 42, PIN_LRC = 41, PIN_DIN = 40;
+static const int PIN_BCLK = board::I2S_BCLK, PIN_LRC = board::I2S_LRC, PIN_DIN = board::I2S_DIN;
 static const int16_t MAX_AMPLITUDE = 32767 * 3 / 10;
 static constexpr float RADIO_FULL_SCALE = 14.0f;
 static const int CHUNK = 256;

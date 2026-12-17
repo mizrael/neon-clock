@@ -51,6 +51,7 @@ Common errors: **400** bad parameter (the text says which), **401** not authoriz
 | `perf` | `frameUs`: average animation frame time (0 when not animating); `loopMs`: longest main-loop pass in the last 5 s |
 | `version` | Firmware release, `vX.Y.Z`, or `dev` for a local build. Builds before this field omit it. |
 | `fw`, `slot` | Running firmware hash and OTA slot |
+| `mic` | Microphone level in dBFS over the last 100 ms (-120 = no signal). Only on models with a mic (neonclock-40). |
 | `heap`, `heapMin`, `heapBlock` | Free internal RAM now, lowest since boot and largest contiguous free block, in bytes |
 
 ## Endpoints
@@ -86,7 +87,7 @@ Common errors: **400** bad parameter (the text says which), **401** not authoriz
 | `GET /api/voice/last` | | The last voice message file, 404 if none. |
 | `POST /api/reboot` | | Restarts about 0.5 s after replying. 409 during a firmware update. |
 | `POST /api/screen` | `s` = `clock` · `alarms` · `timer` · `radio` · `settings` | Switches the clock's screen. 400 while ringing. |
-| `GET /api/screenshot` | | 24-bit BMP read back from the panel (320×240). 501 on models without panel readback. |
+| `GET /api/screenshot` | | 24-bit BMP read back from the panel (320×240). 501 on neonclock-40: its SPI panel output can't be read back. |
 | `POST /api/ota` | multipart firmware `.bin` | Writes the other slot and restarts. 400 with the reason on a bad image. |
 | `POST /mcp` | | 403 on port 80. The hint includes `https://<name>.local/mcp` only if the certificate matches the current name. See [MCP](mcp.md). |
 

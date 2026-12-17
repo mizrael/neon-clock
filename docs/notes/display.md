@@ -8,3 +8,4 @@
 - [touch.cpp](../../src/touch.cpp) defines the resistive touch pins and calibration for rotation 5. XP/XM/YP/YM share D6/RS/WR/D7. Read only the ADC1 pins (XM and YP); ADC2 reads near zero here.
 - Touch reads release the LovyanGFX bus, drive the shared pins, then call `initBus`. LovyanGFX owns CS.
 - Backlight is hard-wired on this shield class (LED anode to the supply via resistor/transistor, no LCD-side pin), so brightness is software dimming. Real dimming would need a trace cut + PWM GPIO driving the LED via a transistor.
+- Readback (`/api/screenshot`, controller id) needs `Bus_Parallel8_Readable`. On IDF 6, `gpio_ll_output_disable` no longer routes the pin back to `SIG_GPIO_OUT_IDX`, so LCD_CAM kept driving D0–D7 during reads and every byte came back 0. `beginRead` now routes the data pins to plain GPIO; `endRead` restores LCD_CAM.
